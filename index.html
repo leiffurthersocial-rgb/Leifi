@@ -1,0 +1,3858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Leifi — a fast, private assistant that runs entirely in your browser.">
+<title>Leifi</title>
+<style>
+/* =========================================================
+   TOKENS
+   ========================================================= */
+:root {
+    --bg: #ffffff;
+    --bg-sunken: #f7f7f8;
+    --bg-elev: #ffffff;
+    --bg-hover: #f0f0f2;
+    --bg-active: #e7e7ea;
+    --fg: #16161a;
+    --fg-soft: #45454d;
+    --muted: #76767f;
+    --faint: #a0a0aa;
+    --border: #e4e4e8;
+    --border-strong: #d3d3da;
+    --accent: #10a37f;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(16, 163, 127, .12);
+    --danger: #d84a3f;
+    --bubble: #f1f1f3;
+    --code-bg: #f5f5f7;
+    --code-fg: #1c1c20;
+    --code-border: #e6e6ea;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.08);
+    --shadow-lg: 0 12px 40px rgba(0,0,0,.14);
+    --radius: 14px;
+    --sidebar-w: 268px;
+    --maxw: 780px;
+}
+:root[data-theme="dark"] {
+    --bg: #1b1b1f;
+    --bg-sunken: #141417;
+    --bg-elev: #232329;
+    --bg-hover: #2b2b32;
+    --bg-active: #34343d;
+    --fg: #ececf1;
+    --fg-soft: #d2d2da;
+    --muted: #9a9aa5;
+    --faint: #74747f;
+    --border: #33333b;
+    --border-strong: #43434d;
+    --accent: #19c39a;
+    --accent-fg: #08130f;
+    --accent-soft: rgba(25, 195, 154, .16);
+    --danger: #f2776a;
+    --bubble: #2c2c34;
+    --code-bg: #16161a;
+    --code-fg: #e7e7ee;
+    --code-border: #35353e;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+    --shadow-md: 0 4px 16px rgba(0,0,0,.45);
+    --shadow-lg: 0 12px 40px rgba(0,0,0,.6);
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: #1b1b1f;
+        --bg-sunken: #141417;
+        --bg-elev: #232329;
+        --bg-hover: #2b2b32;
+        --bg-active: #34343d;
+        --fg: #ececf1;
+        --fg-soft: #d2d2da;
+        --muted: #9a9aa5;
+        --faint: #74747f;
+        --border: #33333b;
+        --border-strong: #43434d;
+        --accent: #19c39a;
+        --accent-fg: #08130f;
+        --accent-soft: rgba(25, 195, 154, .16);
+        --danger: #f2776a;
+        --bubble: #2c2c34;
+        --code-bg: #16161a;
+        --code-fg: #e7e7ee;
+        --code-border: #35353e;
+        --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+        --shadow-md: 0 4px 16px rgba(0,0,0,.45);
+        --shadow-lg: 0 12px 40px rgba(0,0,0,.6);
+    }
+}
+
+/* =========================================================
+   BASE
+   ========================================================= */
+* { box-sizing: border-box; }
+html, body {
+    margin: 0;
+    height: 100%;
+    width: 100%;
+}
+body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+}
+button, input, textarea {
+    font: inherit;
+    color: inherit;
+}
+button { cursor: pointer; }
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+.sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* =========================================================
+   LAYOUT
+   ========================================================= */
+.app {
+    display: flex;
+    height: 100dvh;
+    overflow: hidden;
+}
+.sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--bg-sunken);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    transition: margin-left .22s ease;
+}
+.app.collapsed .sidebar { margin-left: calc(var(--sidebar-w) * -1); }
+.sidebar-head {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px;
+}
+.mark {
+    width: 30px; height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(145deg, var(--accent), #0d7f63);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: -.02em;
+    flex-shrink: 0;
+    box-shadow: var(--shadow-sm);
+}
+.brand-name {
+    font-weight: 650;
+    font-size: 15px;
+    letter-spacing: -.01em;
+}
+.brand-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: -3px;
+}
+.btn {
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+    font-weight: 550;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background .15s ease, border-color .15s ease;
+}
+.btn:hover { background: var(--bg-hover); }
+.btn.block { width: 100%; }
+.btn.ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+}
+.btn.ghost:hover { background: var(--bg-hover); color: var(--fg); }
+.icon-btn {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s ease, color .15s ease;
+    flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--bg-hover); color: var(--fg); }
+.icon-btn svg { width: 18px; height: 18px; }
+
+.conv-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.conv-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--faint);
+    padding: 12px 8px 6px;
+}
+.conv {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 9px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    color: var(--fg-soft);
+    border: 0;
+    background: transparent;
+    text-align: left;
+    width: 100%;
+}
+.conv:hover { background: var(--bg-hover); }
+.conv.active { background: var(--bg-active); color: var(--fg); font-weight: 550; }
+.conv-title {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.conv-del {
+    opacity: 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 2px;
+    border-radius: 6px;
+    display: flex;
+    flex-shrink: 0;
+}
+.conv:hover .conv-del, .conv.active .conv-del { opacity: 1; }
+.conv-del:hover { color: var(--danger); background: var(--bg-active); }
+.conv-del svg { width: 15px; height: 15px; }
+
+.sidebar-foot {
+    padding: 8px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.theme-switch {
+    display: flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 2px;
+    gap: 2px;
+    flex: 1;
+}
+.theme-switch button {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 7px;
+    padding: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s ease, color .15s ease;
+}
+.theme-switch button svg { width: 15px; height: 15px; }
+.theme-switch button:hover { color: var(--fg); }
+.theme-switch button[aria-pressed="true"] {
+    background: var(--bg-active);
+    color: var(--fg);
+}
+
+/* =========================================================
+   MAIN
+   ========================================================= */
+.main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--bg);
+}
+header.topbar {
+    height: 52px;
+    min-height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    z-index: 5;
+}
+.topbar-title {
+    font-weight: 600;
+    font-size: 14.5px;
+    letter-spacing: -.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.pill {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 1px 7px;
+    letter-spacing: .01em;
+}
+.topbar-right { margin-left: auto; display: flex; gap: 2px; }
+
+.scroller {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: smooth;
+    overscroll-behavior: contain;
+}
+.thread {
+    max-width: var(--maxw);
+    margin: 0 auto;
+    padding: 26px 20px 12px;
+}
+
+/* =========================================================
+   MESSAGES
+   ========================================================= */
+.msg {
+    display: flex;
+    gap: 13px;
+    margin-bottom: 24px;
+    animation: rise .28s cubic-bezier(.2,.7,.3,1);
+}
+@keyframes rise {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.avatar {
+    width: 28px; height: 28px;
+    min-width: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 750;
+    margin-top: 1px;
+}
+.msg.assistant .avatar {
+    background: linear-gradient(145deg, var(--accent), #0d7f63);
+    color: #fff;
+}
+.msg.user .avatar {
+    background: var(--bg-active);
+    color: var(--fg-soft);
+}
+.body { min-width: 0; flex: 1; }
+.msg.user .body { display: flex; flex-direction: column; align-items: flex-start; }
+.bubble {
+    background: var(--bubble);
+    border-radius: 4px 16px 16px 16px;
+    padding: 9px 14px;
+    max-width: 100%;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+.prose { overflow-wrap: anywhere; }
+.prose > *:first-child { margin-top: 0; }
+.prose > *:last-child { margin-bottom: 0; }
+.prose p { margin: 0 0 12px; }
+.prose ul, .prose ol { margin: 0 0 12px; padding-left: 22px; }
+.prose li { margin: 3px 0; }
+.prose li::marker { color: var(--muted); }
+.prose h1, .prose h2, .prose h3 {
+    margin: 18px 0 8px;
+    line-height: 1.3;
+    letter-spacing: -.01em;
+}
+.prose h1 { font-size: 19px; }
+.prose h2 { font-size: 17px; }
+.prose h3 { font-size: 15.5px; }
+.prose strong { font-weight: 650; }
+.prose blockquote {
+    margin: 0 0 12px;
+    padding: 2px 0 2px 14px;
+    border-left: 3px solid var(--border-strong);
+    color: var(--fg-soft);
+}
+.prose hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 16px 0;
+}
+.prose code {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .875em;
+    background: var(--code-bg);
+    border: 1px solid var(--code-border);
+    border-radius: 5px;
+    padding: 1px 5px;
+}
+.prose table {
+    border-collapse: collapse;
+    margin: 0 0 12px;
+    font-size: 14px;
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+}
+.prose th, .prose td {
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    text-align: left;
+}
+.prose th { background: var(--bg-sunken); font-weight: 600; }
+.codeblock {
+    position: relative;
+    margin: 0 0 12px;
+    border: 1px solid var(--code-border);
+    border-radius: 10px;
+    background: var(--code-bg);
+    overflow: hidden;
+}
+.codeblock pre {
+    margin: 0;
+    padding: 12px 14px;
+    overflow-x: auto;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--code-fg);
+}
+.codeblock pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: inherit;
+}
+.code-copy {
+    position: absolute;
+    top: 6px; right: 6px;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--code-border);
+    background: var(--bg-elev);
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.codeblock:hover .code-copy { opacity: 1; }
+
+.actions {
+    display: flex;
+    gap: 2px;
+    margin-top: 6px;
+    opacity: 0;
+    transition: opacity .15s ease;
+}
+.msg:hover .actions, .msg:focus-within .actions { opacity: 1; }
+.act {
+    border: 0;
+    background: transparent;
+    color: var(--faint);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.act:hover { background: var(--bg-hover); color: var(--fg-soft); }
+.act svg { width: 14px; height: 14px; }
+
+/* thinking */
+.dots { display: inline-flex; align-items: center; gap: 5px; height: 24px; }
+.dots i {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: pulse 1.3s infinite ease-in-out;
+}
+.dots i:nth-child(2) { animation-delay: .16s; }
+.dots i:nth-child(3) { animation-delay: .32s; }
+@keyframes pulse {
+    0%, 65%, 100% { opacity: .25; transform: translateY(0); }
+    32% { opacity: 1; transform: translateY(-4px); }
+}
+.caret {
+    display: inline-block;
+    width: 7px; height: 15px;
+    background: var(--fg);
+    border-radius: 1px;
+    vertical-align: -2px;
+    margin-left: 2px;
+    animation: blink 1s steps(2) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* =========================================================
+   EMPTY STATE
+   ========================================================= */
+.welcome {
+    text-align: center;
+    padding: 8vh 4px 0;
+    animation: rise .4s ease;
+}
+.welcome .mark { width: 46px; height: 46px; border-radius: 14px; font-size: 19px; margin: 0 auto 16px; }
+.welcome h1 {
+    font-size: 25px;
+    letter-spacing: -.02em;
+    margin: 0 0 6px;
+    font-weight: 620;
+}
+.welcome p { color: var(--muted); margin: 0 0 26px; font-size: 14.5px; }
+.chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    max-width: 560px;
+    margin: 0 auto;
+}
+.chip {
+    border: 1px solid var(--border);
+    background: var(--bg-elev);
+    border-radius: 12px;
+    padding: 11px 13px;
+    text-align: left;
+    font-size: 13.5px;
+    color: var(--fg-soft);
+    line-height: 1.45;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+}
+.chip:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+    transform: translateY(-1px);
+}
+.chip b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 1px; }
+
+/* =========================================================
+   COMPOSER
+   ========================================================= */
+.composer-wrap {
+    padding: 8px 20px 14px;
+    background: linear-gradient(to bottom, transparent, var(--bg) 34%);
+}
+.composer {
+    max-width: var(--maxw);
+    margin: 0 auto;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev);
+    border-radius: 22px;
+    padding: 7px 7px 7px 16px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    box-shadow: var(--shadow-md);
+    transition: border-color .15s ease;
+}
+.composer:focus-within { border-color: var(--accent); }
+.composer textarea {
+    flex: 1;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: transparent;
+    min-height: 24px;
+    max-height: 200px;
+    padding: 6px 0;
+    line-height: 1.5;
+    font-size: 15px;
+}
+.composer textarea::placeholder { color: var(--faint); }
+.send {
+    width: 34px; height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: opacity .15s ease, transform .1s ease;
+}
+.send svg { width: 17px; height: 17px; }
+.send:disabled { opacity: .32; cursor: default; }
+.send:not(:disabled):active { transform: scale(.93); }
+.send.stop { background: var(--fg); color: var(--bg); }
+.foot-note {
+    text-align: center;
+    color: var(--faint);
+    font-size: 11px;
+    margin-top: 8px;
+}
+.jump {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 104px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    width: 32px; height: 32px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-md);
+    color: var(--muted);
+    z-index: 4;
+}
+.jump.show { display: flex; }
+.jump svg { width: 16px; height: 16px; }
+
+/* =========================================================
+   OVERLAY / MODAL / TOAST
+   ========================================================= */
+.scrim {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.42);
+    z-index: 40;
+    display: none;
+    animation: fade .18s ease;
+}
+.scrim.show { display: block; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.modal {
+    position: fixed;
+    z-index: 50;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(440px, calc(100vw - 32px));
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-lg);
+    padding: 22px;
+    display: none;
+}
+.modal.show { display: block; animation: rise .2s ease; }
+.modal h2 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.01em; }
+.modal p { color: var(--fg-soft); font-size: 13.5px; margin: 0 0 10px; }
+.modal ul { margin: 0 0 14px; padding-left: 18px; color: var(--fg-soft); font-size: 13.5px; }
+.modal li { margin: 4px 0; }
+.modal kbd {
+    font-family: inherit;
+    font-size: 11px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 5px;
+    background: var(--bg-sunken);
+}
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.toast {
+    position: fixed;
+    bottom: 22px; left: 50%;
+    transform: translateX(-50%) translateY(14px);
+    background: var(--fg);
+    color: var(--bg);
+    padding: 8px 15px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease;
+    z-index: 60;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+@media (max-width: 820px) {
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 45;
+        box-shadow: var(--shadow-lg);
+        margin-left: calc(var(--sidebar-w) * -1);
+    }
+    .app.mobile-open .sidebar { margin-left: 0; }
+    .app.collapsed .sidebar { margin-left: calc(var(--sidebar-w) * -1); }
+    .thread { padding: 18px 14px 8px; }
+    .composer-wrap { padding: 6px 12px 12px; }
+    .chips { grid-template-columns: 1fr; }
+    .welcome { padding-top: 5vh; }
+    .actions { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    .scroller { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-head">
+            <div class="brand">
+                <div class="mark">Le</div>
+                <div>
+                    <div class="brand-name">Leifi</div>
+                    <div class="brand-sub">assistant</div>
+                </div>
+            </div>
+            <button class="btn block" id="newChat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" width="16" height="16">
+                    <path d="M12 5v14M5 12h14"/>
+                </svg>
+                New chat
+            </button>
+        </div>
+        <div class="conv-list" id="convList"></div>
+        <div class="sidebar-foot">
+            <div class="theme-switch" role="group" aria-label="Colour theme">
+                <button data-theme-set="light" title="Light" aria-label="Light theme">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round"><circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                </button>
+                <button data-theme-set="dark" title="Dark" aria-label="Dark theme">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+                </button>
+                <button data-theme-set="system" title="System" aria-label="Follow system theme">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                </button>
+            </div>
+            <button class="icon-btn" id="aboutBtn" title="About & shortcuts" aria-label="About and shortcuts">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 8h.01"/></svg>
+            </button>
+        </div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <button class="icon-btn" id="toggleSidebar" title="Toggle sidebar" aria-label="Toggle sidebar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            </button>
+            <div class="topbar-title">
+                <span id="convName">New chat</span>
+                <span class="pill">Leifi 2</span>
+            </div>
+            <div class="topbar-right">
+                <button class="icon-btn" id="exportBtn" title="Export chat as Markdown" aria-label="Export chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="scroller" id="scroller">
+            <div class="thread" id="thread"></div>
+        </main>
+
+        <button class="jump" id="jumpBtn" title="Scroll to latest" aria-label="Scroll to latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+        </button>
+
+        <div class="composer-wrap">
+            <div class="composer">
+                <label class="sr-only" for="input">Message Leifi</label>
+                <textarea id="input" rows="1" placeholder="Message Leifi…" spellcheck="true"
+                          autocomplete="off" autocapitalize="sentences"></textarea>
+                <button class="send" id="send" disabled title="Send" aria-label="Send message">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                         stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+                </button>
+            </div>
+            <div class="foot-note">Leifi can make mistakes. Double-check anything important.</div>
+        </div>
+    </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">About Leifi</h2>
+    <p>Leifi is a conversational assistant that runs entirely inside this page — no
+       server, no API key, no network requests. Your chats stay in your browser.</p>
+    <p><strong>Shortcuts</strong></p>
+    <ul>
+        <li><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</li>
+        <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> new chat</li>
+        <li><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>B</kbd> toggle sidebar</li>
+        <li><kbd>Esc</kbd> stop generating</li>
+        <li><kbd>↑</kbd> in an empty box edits your last message</li>
+    </ul>
+    <div class="modal-actions">
+        <button class="btn" id="aboutClose">Close</button>
+    </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   LEIFI — a local conversational engine.
+
+   Pipeline for every turn:
+
+     raw input
+       -> preprocess  (normalise, expand contractions, repair typos)
+       -> analyse     (tokens, question type, sentiment, references)
+       -> resolve     (pronouns and ellipsis against conversation memory)
+       -> match       (every skill scores the turn; highest confidence wins)
+       -> compose     (persona voice, variation, anti-repetition, memory)
+       -> stream      (token-by-token rendering with markdown)
+
+   Nothing here talks to a network. Everything is deterministic except the
+   deliberate variation layer.
+   ========================================================================= */
+
+/* ============================ small helpers ============================ */
+
+const rnd   = a => a[Math.floor(Math.random() * a.length)];
+const chance= p => Math.random() < p;
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const cap   = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const uid   = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+function shuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
+
+/* Picks from a list but never repeats the previous choice for that key.
+   Repetition is the single loudest tell that something is a script. */
+const _recent = new Map();
+function fresh(key, list) {
+    if (list.length === 1) return list[0];
+    const used = _recent.get(key) || [];
+    const pool = list.filter(x => !used.includes(x));
+    const pick = rnd(pool.length ? pool : list);
+    const next = [pick, ...used].slice(0, Math.max(1, Math.ceil(list.length / 2)));
+    _recent.set(key, next);
+    return pick;
+}
+
+function plural(n, one, many) {
+    return n === 1 ? one : (many || one + "s");
+}
+
+function oxford(list) {
+    if (list.length <= 1) return list[0] || "";
+    if (list.length === 2) return list[0] + " and " + list[1];
+    return list.slice(0, -1).join(", ") + ", and " + list[list.length - 1];
+}
+
+function fmtNum(n) {
+    if (typeof n !== "number" || !isFinite(n)) return String(n);
+    if (Number.isInteger(n) && Math.abs(n) < 1e21) return n.toLocaleString("en-US");
+    const abs = Math.abs(n);
+    if (abs >= 1e15 || (abs < 1e-6 && n !== 0)) return n.toExponential(6).replace("e+", "e");
+    const rounded = Number(n.toPrecision(12));
+    return rounded.toLocaleString("en-US", { maximumFractionDigits: 10 });
+}
+
+/* ============================ text utilities ============================ */
+
+const CONTRACTIONS = {
+    "whats": "what is", "what's": "what is", "who's": "who is", "hows": "how is",
+    "how's": "how is", "wheres": "where is", "where's": "where is",
+    "whens": "when is", "when's": "when is", "whys": "why is", "why's": "why is",
+    "thats": "that is", "that's": "that is", "its": "it is", "it's": "it is",
+    "i'm": "i am", "im": "i am", "i've": "i have", "ive": "i have",
+    "i'll": "i will", "i'd": "i would", "you're": "you are", "youre": "you are",
+    "you've": "you have", "you'll": "you will", "you'd": "you would",
+    "we're": "we are", "we've": "we have", "they're": "they are",
+    "don't": "do not", "dont": "do not", "doesn't": "does not",
+    "doesnt": "does not", "didn't": "did not", "didnt": "did not",
+    "can't": "cannot", "cant": "cannot", "won't": "will not", "wont": "will not",
+    "isn't": "is not", "isnt": "is not", "aren't": "are not",
+    "wasn't": "was not", "shouldn't": "should not", "couldn't": "could not",
+    "wouldn't": "would not", "haven't": "have not", "hasn't": "has not",
+    "let's": "let us", "lets": "let us", "there's": "there is",
+    "here's": "here is", "gonna": "going to", "wanna": "want to",
+    "gimme": "give me", "kinda": "kind of", "u": "you", "ur": "your",
+    "pls": "please", "plz": "please", "thx": "thanks", "ty": "thanks",
+    "yea": "yeah", "ya": "yeah", "nah": "no", "yep": "yes", "yup": "yes"
+};
+
+function normalize(text) {
+    return String(text == null ? "" : text)
+        .replace(/[‘’ʼ]/g, "'")
+        .replace(/[“”]/g, '"')
+        .replace(/[–—]/g, "-")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+}
+
+function expand(text) {
+    return text.replace(/[a-z']+/g, w => CONTRACTIONS[w] || w);
+}
+
+function stripEnds(text) {
+    return String(text).replace(/^[\s.,!?;:'"()-]+/, "").replace(/[\s.,!?;:'"()-]+$/, "");
+}
+
+function words(text) {
+    return normalize(text).replace(/[^a-z0-9'\s-]/g, " ").split(/\s+/).filter(Boolean);
+}
+
+function levenshtein(a, b) {
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) {
+            cur[j] = Math.min(
+                prev[j] + 1,
+                cur[j - 1] + 1,
+                prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+            );
+        }
+        prev = cur;
+    }
+    return prev[b.length];
+}
+
+/* 0..1 similarity, tolerant of the doubled letters people type ("helloooo") */
+function similarity(a, b) {
+    a = normalize(a).replace(/(.)\1{2,}/g, "$1$1");
+    b = normalize(b);
+    if (a === b) return 1;
+    const long = a.length >= b.length ? a : b;
+    if (!long.length) return 1;
+    return 1 - levenshtein(a, b) / long.length;
+}
+
+const STOP = new Set(("a an the and or but if then than that this these those is are was were be been being am do does did done" +
+    " have has had having i me my mine you your yours he him his she her it its we us our they them their what which who whom" +
+    " when where why how all any both each few more most other some such no nor not only own same so too very can will just" +
+    " should now to of in on at by for with about against between into through during before after above below from up down" +
+    " out off over under again further once here there please tell me give show explain want need know like get make thing" +
+    " really actually basically kind sort lot bit").split(" "));
+
+function keywords(text) {
+    return words(expand(normalize(text))).filter(w => w.length > 2 && !STOP.has(w));
+}
+
+/* crude but effective suffix stripper so "running" matches "run" */
+function stem(w) {
+    if (w.length <= 4) return w;
+    return w.replace(/(ations|ation|ities|ivity|ingly|edly)$/, "")
+            .replace(/(ing|ies|ied|ers|est|ely|ally)$/, "")
+            .replace(/(ed|es|er|ly|s)$/, "") || w;
+}
+
+function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/* ======================= number words -> digits ======================= */
+
+const NUM_WORD = {
+    zero:0, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9,
+    ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16,
+    seventeen:17, eighteen:18, nineteen:19, twenty:20, thirty:30, forty:40, fourty:40,
+    fifty:50, sixty:60, seventy:70, eighty:80, ninety:90
+};
+const NUM_SCALE = { hundred:100, thousand:1000, million:1e6, billion:1e9, trillion:1e12 };
+
+function wordsToNumbers(text) {
+    const tok = text.split(/\b/);
+    const out = [];
+    let acc = null, total = null;
+
+    const flushValue = () => {
+        if (acc === null && total === null) return null;
+        const v = (total || 0) + (acc || 0);
+        acc = null; total = null;
+        return v;
+    };
+
+    for (let i = 0; i < tok.length; i++) {
+        const w = tok[i].trim().toLowerCase();
+        if (!w) { if (acc === null && total === null) out.push(tok[i]); continue; }
+        if (w === "and" && (acc !== null || total !== null)) continue;
+
+        if (w in NUM_WORD) { acc = (acc || 0) + NUM_WORD[w]; continue; }
+        if (w in NUM_SCALE) {
+            const scale = NUM_SCALE[w];
+            if (scale === 100) acc = (acc || 1) * 100;
+            else { total = ((total || 0) + (acc || 1)) * scale; acc = null; }
+            continue;
+        }
+        const v = flushValue();
+        if (v !== null) out.push(String(v) + " ");
+        out.push(tok[i]);
+    }
+    const v = flushValue();
+    if (v !== null) out.push(" " + String(v));
+    return out.join("");
+}
+
+/* =========================================================================
+   ARITHMETIC ENGINE
+
+   A real recursive-descent parser. No Function(), no eval — which means
+   it can be strict about what it accepts and still handle nesting,
+   precedence, functions, constants and implicit multiplication.
+   ========================================================================= */
+
+const MATH_FUNCS = {
+    sqrt: Math.sqrt, cbrt: Math.cbrt, abs: Math.abs,
+    ln: Math.log, log: x => Math.log10(x), log10: x => Math.log10(x), log2: Math.log2,
+    exp: Math.exp,
+    sin: Math.sin, cos: Math.cos, tan: Math.tan,
+    asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+    floor: Math.floor, ceil: Math.ceil, round: Math.round, sign: Math.sign,
+    min: Math.min, max: Math.max
+};
+const MATH_CONSTS = { pi: Math.PI, e: Math.E, tau: Math.PI * 2, phi: (1 + Math.sqrt(5)) / 2 };
+
+function mathTokens(src) {
+    const out = [];
+    let i = 0;
+    while (i < src.length) {
+        const c = src[i];
+        if (/\s/.test(c)) { i++; continue; }
+        if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src[i + 1] || ""))) {
+            let j = i;
+            while (j < src.length && /[0-9_,]/.test(src[j])) j++;
+            if (src[j] === ".") { j++; while (j < src.length && /[0-9]/.test(src[j])) j++; }
+            if (/[eE]/.test(src[j] || "") && /[0-9+-]/.test(src[j + 1] || "")) {
+                j++; if (/[+-]/.test(src[j])) j++;
+                while (j < src.length && /[0-9]/.test(src[j])) j++;
+            }
+            const v = parseFloat(src.slice(i, j).replace(/[,_]/g, ""));
+            if (!isFinite(v)) return null;
+            out.push({ t: "num", v });
+            i = j; continue;
+        }
+        if (/[a-z]/i.test(c)) {
+            let j = i;
+            while (j < src.length && /[a-z0-9]/i.test(src[j])) j++;
+            out.push({ t: "name", v: src.slice(i, j).toLowerCase() });
+            i = j; continue;
+        }
+        if ("+-*/^%!(),".includes(c)) {
+            if (c === "*" && src[i + 1] === "*") { out.push({ t: "op", v: "^" }); i += 2; continue; }
+            out.push({ t: "op", v: c });
+            i++; continue;
+        }
+        return null;                              /* anything else: not maths */
+    }
+    return out;
+}
+
+function factorial(n) {
+    if (!Number.isInteger(n) || n < 0 || n > 170) throw new Error("factorial range");
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+}
+
+function parseMathRaw(src) {
+    const v = parseMath(src, true);
+    return (v && typeof v === "object") ? null : v;
+}
+
+function parseMath(src, allowNaN) {
+    const tk = mathTokens(src);
+    if (!tk || !tk.length) return null;
+    let p = 0;
+    const peek = () => tk[p];
+    const isOp = v => tk[p] && tk[p].t === "op" && tk[p].v === v;
+    const eat  = v => { if (isOp(v)) { p++; return true; } return false; };
+
+    function expr() {
+        let left = term();
+        for (;;) {
+            if (eat("+")) left += term();
+            else if (eat("-")) left -= term();
+            else return left;
+        }
+    }
+    function term() {
+        let left = power();
+        for (;;) {
+            if (eat("*")) left *= power();
+            else if (eat("/")) {
+                const d = power();
+                if (d === 0) throw new Error("divide by zero");
+                left /= d;
+            } else if (eat("%")) {
+                const d = power();
+                if (d === 0) throw new Error("divide by zero");
+                left %= d;
+            } else if (peek() && peek().t === "name" && (peek().v === "mod")) {
+                p++; left %= power();
+            } else if (peek() && (peek().t === "num" ||
+                       (peek().t === "name" && (peek().v in MATH_CONSTS || peek().v in MATH_FUNCS)) ||
+                       (peek().t === "op" && peek().v === "("))) {
+                left *= power();                  /* implicit: 2(3+4), 3pi */
+            } else return left;
+        }
+    }
+    function power() {
+        const base = unary();
+        if (eat("^")) {
+            const exp = power();                  /* right associative */
+            if (Math.abs(exp) > 1024) throw new Error("exponent too large");
+            return Math.pow(base, exp);
+        }
+        return base;
+    }
+    function unary() {
+        if (eat("-")) return -unary();
+        if (eat("+")) return unary();
+        return postfix();
+    }
+    function postfix() {
+        let v = primary();
+        for (;;) {
+            if (eat("!")) v = factorial(v);
+            else if (eat("%")) v = v / 100;
+            else return v;
+        }
+    }
+    function primary() {
+        const t = peek();
+        if (!t) throw new Error("unexpected end");
+        if (t.t === "num") { p++; return t.v; }
+        if (t.t === "op" && t.v === "(") {
+            p++;
+            const v = expr();
+            if (!eat(")")) throw new Error("missing )");
+            return v;
+        }
+        if (t.t === "name") {
+            if (t.v in MATH_CONSTS) { p++; return MATH_CONSTS[t.v]; }
+            if (t.v in MATH_FUNCS) {
+                p++;
+                const fn = MATH_FUNCS[t.v];
+                const args = [];
+                if (eat("(")) {
+                    if (!eat(")")) {
+                        args.push(expr());
+                        while (eat(",")) args.push(expr());
+                        if (!eat(")")) throw new Error("missing )");
+                    }
+                } else {
+                    args.push(power());           /* sqrt 16 with no brackets */
+                }
+                return fn.apply(null, args);
+            }
+        }
+        throw new Error("unexpected token");
+    }
+
+    try {
+        const value = expr();
+        if (p !== tk.length) return null;         /* trailing junk: reject */
+        if (typeof value !== "number") return null;
+        if (!isFinite(value)) return (allowNaN && Number.isNaN(value)) ? value : null;
+        return value;
+    } catch (err) {
+        return { error: err.message };
+    }
+}
+
+/* Pulls a computable expression out of ordinary English. */
+function mathFromText(raw) {
+    let t = " " + normalize(raw) + " ";
+    if (/^\s*$/.test(t)) return null;
+
+    t = t.replace(/[$£€,]/g, m => (m === "," ? "" : " "))
+         .replace(/\?/g, " ")
+         .replace(/\bwhat is\b|\bwhat's\b|\bwhats\b|\bhow much is\b|\bhow many is\b/g, " ")
+         .replace(/\bcalculate\b|\bcompute\b|\bwork out\b|\bevaluate\b|\bsolve\b/g, " ")
+         .replace(/\bplease\b|\bcan you\b|\bcould you\b|\bfor me\b|\bthe answer to\b/g, " ")
+         .replace(/\bequals?\b|=/g, " ");
+
+    if (/\b(plus|minus|times|divided|multiplied|squared|cubed|percent|power|factorial|root)\b/.test(t)) {
+        t = wordsToNumbers(t);
+    }
+
+    t = t
+        .replace(/\bsquare root of\b|\bsquare root\b|\bsqrt of\b/g, " sqrt ")
+        .replace(/\bcube root of\b|\bcube root\b/g, " cbrt ")
+        .replace(/\bto the power of\b|\braised to the power of\b|\braised to\b|\bpower of\b/g, " ^ ")
+        .replace(/(\d)\s*squared\b/g, "$1 ^ 2")
+        .replace(/(\d)\s*cubed\b/g, "$1 ^ 3")
+        .replace(/\bplus\b|\band then add\b|\badded to\b|\badd\b/g, " + ")
+        .replace(/\bminus\b|\bsubtract(ed)?( from)?\b|\bless\b|\btake away\b/g, " - ")
+        .replace(/\bmultiplied by\b|\btimes\b|\bmultiply by\b|\bmultiply\b/g, " * ")
+        .replace(/\bdivided by\b|\bdivide by\b|\bdivided into\b|\bover\b/g, " / ")
+        .replace(/\bmodulo\b|\bmod\b|\bremainder of\b/g, " mod ")
+        .replace(/\bpercent of\b|\bpercentage of\b|% of\b/g, "% * ")
+        .replace(/\bpercent\b|\bpercentage\b/g, "%")
+        .replace(/(\d)\s*factorial\b/g, "$1!")
+        .replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-")
+        .replace(/(\d)\s*x\s*(\d)/g, "$1 * $2")
+        .replace(/\bof\b/g, " * ");
+
+    /* trailing percent becomes a fraction: "20% * 50" -> "(20/100) * 50" */
+    t = t.replace(/(\d+(?:\.\d+)?)\s*%/g, "($1/100)");
+
+    t = t.trim();
+    if (!/\d/.test(t)) return null;
+    /* Needs to actually be a calculation, not a bare number. */
+    if (!/[+\-*/^!]|\bmod\b|sqrt|cbrt|log|ln|sin|cos|tan|abs|floor|ceil|round|min|max/.test(t)) return null;
+    if (/[a-z]/.test(t.replace(/sqrt|cbrt|log10|log2|log|ln|exp|sinh|cosh|tanh|asin|acos|atan|sin|cos|tan|abs|floor|ceil|round|sign|min|max|mod|pi|tau|phi|e/g, ""))) return null;
+    if (t.length > 200) return null;
+
+    let value = parseMath(t);
+    if (value === null) {
+        /* parseMath rejects NaN as non-finite; re-check so we can explain it */
+        const retry = parseMathRaw(t);
+        if (retry !== null && typeof retry === "number" && Number.isNaN(retry)) {
+            return { expr: t, error: "nan" };
+        }
+        return null;
+    }
+    if (typeof value === "object") return { expr: t, error: value.error };
+    return { expr: t, value };
+}
+
+function prettyExpr(e) {
+    return e.replace(/\s+/g, " ")
+            .replace(/\s*([+\-*/^])\s*/g, " $1 ")
+            .replace(/\*/g, "×").replace(/\//g, "÷")
+            .replace(/\(\s*(\d+(?:\.\d+)?)\s*\/100\s*\)/g, "$1%")
+            .trim();
+}
+
+/* ============================ number theory ============================ */
+
+function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n % 2 === 0) return n === 2;
+    if (n % 3 === 0) return n === 3;
+    for (let i = 5; i * i <= n; i += 6) {
+        if (n % i === 0 || n % (i + 2) === 0) return false;
+    }
+    return true;
+}
+function nextPrime(n) { let i = Math.max(2, Math.floor(n) + 1); while (!isPrime(i)) i++; return i; }
+function factorize(n) {
+    const out = [];
+    let m = Math.abs(Math.floor(n));
+    for (let d = 2; d * d <= m; d++) {
+        while (m % d === 0) { out.push(d); m /= d; }
+    }
+    if (m > 1) out.push(m);
+    return out;
+}
+function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { [a, b] = [b, a % b]; } return a; }
+function lcm(a, b) { return Math.abs(a * b) / (gcd(a, b) || 1); }
+function fib(n) {
+    let a = 0, b = 1;
+    for (let i = 0; i < n; i++) [a, b] = [b, a + b];
+    return a;
+}
+
+const ROMAN = [[1000,"M"],[900,"CM"],[500,"D"],[400,"CD"],[100,"C"],[90,"XC"],
+               [50,"L"],[40,"XL"],[10,"X"],[9,"IX"],[5,"V"],[4,"IV"],[1,"I"]];
+function toRoman(n) {
+    if (!Number.isInteger(n) || n < 1 || n > 3999) return null;
+    let out = "";
+    for (const [v, s] of ROMAN) while (n >= v) { out += s; n -= v; }
+    return out;
+}
+function fromRoman(s) {
+    const map = { I:1, V:5, X:10, L:50, C:100, D:500, M:1000 };
+    s = s.toUpperCase();
+    if (!/^[IVXLCDM]+$/.test(s)) return null;
+    let total = 0;
+    for (let i = 0; i < s.length; i++) {
+        const v = map[s[i]], next = map[s[i + 1]] || 0;
+        total += v < next ? -v : v;
+    }
+    return toRoman(total) === s ? total : total;
+}
+
+/* =========================================================================
+   KNOWLEDGE
+
+   Each entry has a one-line answer (s), a fuller explanation (d) and a
+   deeper follow-up (m) so that "tell me more" actually goes somewhere.
+   ========================================================================= */
+
+const KB = {
+    gravity: {
+        a: ["gravitation", "gravitational"],
+        s: "Gravity is the mutual attraction between anything that has mass or energy.",
+        d: "Newton described it as a force proportional to the product of two masses and inversely proportional to the square of the distance between them. Einstein reframed it: mass and energy curve spacetime, and objects simply follow the straightest available path through that curved geometry. Near Earth's surface things accelerate downward at about 9.81 m/s² regardless of their mass, which is why a hammer and a feather fall together in a vacuum.",
+        m: "The two pictures disagree in the extremes. General relativity predicts effects Newton's version cannot — the precession of Mercury's orbit, gravitational lensing, time running measurably slower near a massive body. GPS satellites have to correct for that last one or positions drift by kilometres a day."
+    },
+    photosynthesis: {
+        a: ["photosynthesise", "chlorophyll"],
+        s: "Photosynthesis is how plants, algae and some bacteria turn light into chemical energy.",
+        d: "In the light-dependent stage, chlorophyll absorbs photons and uses that energy to split water, releasing oxygen and storing energy as ATP and NADPH. In the Calvin cycle those carriers drive the fixation of carbon dioxide into sugar. The rough summary: 6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂.",
+        m: "Almost all the oxygen in the atmosphere is a waste product of this reaction, and most of it comes from ocean phytoplankton rather than forests. Plants look green because chlorophyll absorbs red and blue light well and reflects the green in the middle."
+    },
+    atom: {
+        a: ["atoms", "atomic"],
+        s: "An atom is the smallest unit of an element that still behaves like that element.",
+        d: "It has a dense nucleus of protons and neutrons surrounded by electrons. The proton count fixes which element it is; the neutron count gives the isotope; the electron arrangement determines its chemistry. Atoms are mostly empty space — if the nucleus were a marble, the nearest electrons would be a few hundred metres away.",
+        m: "Electrons do not orbit like planets. They occupy orbitals — probability clouds with defined energies. Chemistry is essentially the story of atoms rearranging electrons in their outermost shell to reach a more stable configuration."
+    },
+    dna: {
+        a: ["genome", "genetic code", "double helix"],
+        s: "DNA is the molecule that stores the instructions for building and running a living thing.",
+        d: "It is a double helix of two complementary strands, each a sequence of four bases: A, T, G and C. A pairs with T, G with C, so either strand can rebuild the other — which is what makes copying possible. Stretches called genes are transcribed into RNA and then translated into proteins.",
+        m: "The human genome is about 3 billion base pairs, but only roughly 1–2% directly codes for protein. Much of the rest regulates when and where genes switch on, which is a large part of why a liver cell and a neuron with identical DNA behave nothing alike."
+    },
+    evolution: {
+        a: ["natural selection", "darwin"],
+        s: "Evolution is the change in inherited traits across generations, driven largely by natural selection.",
+        d: "It needs only three ingredients: variation between individuals, heritability of that variation, and differing survival or reproduction. Whatever variant leaves more descendants becomes more common. Over long spans this produces the appearance of design without any designer.",
+        m: "Selection is not the only mechanism. Genetic drift matters enormously in small populations, and a lot of change is effectively neutral. It also has no foresight — it can only tinker with what already exists, which is why you get the giraffe's absurdly rerouted laryngeal nerve."
+    },
+    "black hole": {
+        a: ["blackhole", "event horizon", "singularity"],
+        s: "A black hole is a region where gravity is strong enough that nothing, not even light, escapes.",
+        d: "The boundary is the event horizon — not a surface, just the point of no return. Most form when a massive star's core collapses. Their properties are startlingly simple: mass, spin and charge describe one completely.",
+        m: "Hawking showed they slowly radiate and evaporate. A stellar-mass black hole would take about 10⁶⁷ years to do so, far longer than the current age of the universe. What happens to the information that fell in is still genuinely unsettled physics."
+    },
+    "big bang": {
+        a: ["origin of the universe", "cosmology"],
+        s: "The Big Bang is the model in which the universe expanded from an extremely hot, dense early state about 13.8 billion years ago.",
+        d: "It is a description of expansion, not an explosion in space — space itself stretched. The strongest evidence is the cosmic microwave background, the abundances of light elements, and the fact that distant galaxies recede faster the farther away they are.",
+        m: "The theory is silent about t=0 itself. It describes what happened from a tiny fraction of a second onward extremely well, but the initial instant needs physics that unites gravity with quantum mechanics, which nobody has yet."
+    },
+    "quantum entanglement": {
+        a: ["entangled", "entanglement", "quantum physics", "quantum mechanics"],
+        s: "Entanglement is when two particles share a single quantum state, so measuring one instantly constrains the other.",
+        d: "The pair has no separate individual states to speak of — only a joint one. Measure one particle's spin and the other's is determined, no matter how far apart they are. Bell's theorem plus decades of experiments rule out the obvious explanation that the answers were simply written down in advance.",
+        m: "It cannot send information faster than light. Each side sees pure randomness; the correlation only shows up when you compare notes through an ordinary channel. That is exactly what quantum key distribution exploits."
+    },
+    relativity: {
+        a: ["einstein", "special relativity", "general relativity", "spacetime"],
+        s: "Relativity is Einstein's pair of theories about motion, gravity, space and time.",
+        d: "Special relativity starts from one premise — light travels at the same speed for every observer — and concludes that time dilates, lengths contract, and mass and energy are the same currency (E = mc²). General relativity extends this to acceleration and gravity, describing gravity as curvature of spacetime.",
+        m: "Both are routinely confirmed. Muons created in the upper atmosphere reach the ground only because their clocks run slow relative to ours, and LIGO has directly detected ripples in spacetime from merging black holes."
+    },
+    entropy: {
+        a: ["second law", "thermodynamics"],
+        s: "Entropy measures how many microscopic arrangements are consistent with what you can observe macroscopically.",
+        d: "The second law of thermodynamics says total entropy in a closed system never decreases. High-entropy states are overwhelmingly more numerous than low-entropy ones, so systems drift toward them. That statistical asymmetry is the clearest physical arrow of time.",
+        m: "Life does not violate it. An organism lowers its own entropy by dumping more disorder into its surroundings — mostly as waste heat. The books balance; they just balance outside the body."
+    },
+    "why the sky is blue": {
+        a: ["sky blue", "why is the sky blue", "rayleigh"],
+        s: "The sky is blue because air scatters short wavelengths much more strongly than long ones.",
+        d: "This is Rayleigh scattering, and its strength goes as 1/λ⁴ — so blue light scatters roughly ten times more than red. Looking anywhere but at the sun, you see sunlight that has been redirected toward you, and that light is dominated by blue.",
+        m: "The same physics makes sunsets red: near the horizon light travels through far more atmosphere, so the blue is scattered out of the beam before it reaches you. Violet scatters even more than blue, but the sun emits less of it and our eyes are less sensitive to it."
+    },
+    "climate change": {
+        a: ["global warming", "greenhouse effect", "greenhouse gas"],
+        s: "Climate change is the long-term shift in global temperature and weather patterns, currently driven mainly by greenhouse gas emissions.",
+        d: "CO₂, methane and other gases are transparent to incoming sunlight but absorb outgoing infrared, so energy accumulates. Atmospheric CO₂ has risen from about 280 ppm before industrialisation to over 420 ppm, and global mean temperature is roughly 1.2 °C above pre-industrial levels.",
+        m: "The difficulty is inertia and nonlinearity. Emitted CO₂ stays for centuries, oceans lag by decades, and several parts of the system — ice sheets, permafrost, monsoon patterns — may respond abruptly rather than smoothly."
+    },
+    volcano: {
+        a: ["volcanic", "magma", "eruption"],
+        s: "A volcano is a rupture where molten rock, ash and gas escape from beneath a planet's crust.",
+        d: "Most sit along plate boundaries, where one plate dives beneath another and releases water that lowers the melting point of rock above it. Magma rises because it is less dense than surrounding rock; dissolved gas coming out of solution near the surface is what makes eruptions explosive.",
+        m: "Viscosity decides the style. Runny basaltic lava produces the gentle Hawaiian flows; sticky silica-rich magma traps gas until it fails catastrophically, which is the Mount St. Helens or Pinatubo pattern."
+    },
+    earthquake: {
+        a: ["seismic", "richter", "tectonic"],
+        s: "An earthquake is the sudden release of stored elastic strain along a fault in the Earth's crust.",
+        d: "Plates move continuously but faults lock through friction. Stress builds until it exceeds the fault's strength, the rock slips, and the stored energy radiates as seismic waves. Magnitude scales are logarithmic — each whole step is about 32× more energy.",
+        m: "Damage depends less on magnitude than people expect. Depth, distance, local soil (soft sediment amplifies shaking dramatically) and building construction usually matter more than the headline number."
+    },
+    vaccine: {
+        a: ["vaccination", "immunisation", "immunization"],
+        s: "A vaccine trains the immune system to recognise a pathogen before you ever encounter the real one.",
+        d: "It presents a harmless version of a distinguishing feature — an inactivated virus, a protein subunit, or mRNA instructions for making one. The immune system responds and, crucially, keeps memory B and T cells, so a later real infection meets a fast, prepared response instead of a slow first-time one.",
+        m: "Herd immunity is the population-level effect: above a threshold of immune individuals, chains of transmission break and even unvaccinated people are indirectly protected. The threshold rises with how contagious the disease is — measles needs about 95%."
+    },
+    neuron: {
+        a: ["neurons", "brain", "synapse", "neuroscience"],
+        s: "A neuron is a cell specialised for receiving, integrating and transmitting electrical signals.",
+        d: "Dendrites collect input, the cell body sums it, and if the total crosses a threshold an action potential travels down the axon. At the synapse the electrical signal becomes chemical — neurotransmitters cross the gap and influence the next cell. A human brain has roughly 86 billion of them.",
+        m: "Learning largely lives in synaptic strength. Connections that fire together repeatedly strengthen; unused ones weaken. That plasticity is why the same hardware can store a language, a face and a bike-riding reflex."
+    },
+    sleep: {
+        a: ["sleeping", "insomnia", "rem"],
+        s: "Sleep is an active, structured state the brain requires for memory, repair and clearing metabolic waste.",
+        d: "It cycles roughly every 90 minutes through light sleep, deep slow-wave sleep and REM. Deep sleep dominates early in the night and handles physical restoration and consolidation of facts; REM clusters toward morning and is tied to emotional processing and procedural memory.",
+        m: "Two things reliably help: a consistent wake time, and morning daylight, which anchors the circadian clock. Alcohol is the common trap — it shortens time to sleep but suppresses REM and fragments the second half of the night."
+    },
+    caffeine: {
+        a: ["coffee", "espresso"],
+        s: "Caffeine works by blocking adenosine, the molecule that makes you feel sleepy.",
+        d: "Adenosine accumulates while you are awake and binds receptors that dampen neural activity. Caffeine occupies those receptors without activating them, so the drowsiness signal is masked — but the adenosine keeps building, which is why the crash arrives when the caffeine clears.",
+        m: "Its half-life is about five to six hours, so a 4pm coffee still leaves a quarter of the dose circulating at midnight. Tolerance develops within days because the brain simply grows more receptors."
+    },
+
+    /* ---- computing ---- */
+    html: {
+        a: ["hypertext markup"],
+        s: "HTML is the markup language that gives web content its structure and meaning.",
+        d: "It describes what things *are* — a heading, a paragraph, a list, a form control — rather than how they look. Browsers parse it into a DOM tree, which CSS then styles and JavaScript can manipulate.",
+        m: "Using the right element matters more than most people realise. Semantic tags like `<nav>`, `<button>` and `<label>` give screen readers, keyboards and search engines information that a `<div>` with a click handler simply does not carry."
+    },
+    css: {
+        a: ["cascading style sheets", "stylesheet"],
+        s: "CSS controls how HTML looks and how it is laid out.",
+        d: "Rules pair selectors with declarations. Which rule wins is decided by the cascade: specificity first, then source order, with inheritance filling in the rest. Modern layout is mostly flexbox for one dimension and grid for two.",
+        m: "Custom properties (`--brand: #10a37f`) changed how large stylesheets are written, because they inherit through the DOM and can be swapped at runtime. That is exactly how theming — including this page's dark mode — is usually done now."
+    },
+    javascript: {
+        a: ["js", "ecmascript", "node"],
+        s: "JavaScript is the programming language of the web, and increasingly of servers and tooling too.",
+        d: "It is dynamically typed, prototype-based, and single-threaded with an event loop. That last part is the key to understanding it: long work does not block because I/O is handled asynchronously through callbacks, promises and async/await.",
+        m: "The parts that trip people up are `this` binding, closures capturing variables rather than values, and coercion in `==`. Use `===`, prefer `const`, and remember that arrow functions take `this` from the enclosing scope."
+    },
+    python: {
+        a: ["py"],
+        s: "Python is a general-purpose language known for readable syntax and an enormous ecosystem.",
+        d: "It is dynamically typed, interpreted and multi-paradigm, with indentation as syntax. Its dominance in data work, scientific computing and machine learning comes largely from libraries — NumPy, pandas, PyTorch — where the heavy lifting happens in compiled code underneath.",
+        m: "The interpreter's global lock means threads do not give you CPU parallelism; use processes for that, threads for I/O. And mutable default arguments (`def f(x=[])`) are the classic bug that everyone writes exactly once."
+    },
+    algorithm: {
+        a: ["algorithms"],
+        s: "An algorithm is a finite, unambiguous procedure for turning an input into a desired output.",
+        d: "What makes one good is not cleverness but predictability: it terminates, it is correct for every valid input, and its cost in time and memory grows acceptably as the input grows.",
+        m: "Choosing one is usually about the shape of your data, not the theoretical bound. Quicksort beats mergesort in practice on typical arrays despite a worse worst case, because it has better cache behaviour and no extra allocation."
+    },
+    "big o": {
+        a: ["time complexity", "complexity", "big o notation"],
+        s: "Big-O describes how an algorithm's cost grows as the input grows, ignoring constants.",
+        d: "O(1) is flat, O(log n) barely moves, O(n) is proportional, O(n log n) is the practical target for sorting, O(n²) becomes painful in the thousands, and O(2ⁿ) is unusable beyond tiny inputs. It measures growth, not speed.",
+        m: "Constants are ignored in the notation but not in reality. An O(n) pass with terrible memory locality can lose to an O(n log n) one on real hardware, which is why you profile instead of guessing."
+    },
+    recursion: {
+        a: ["recursive"],
+        s: "Recursion is a function solving a problem by calling itself on a smaller version of the same problem.",
+        d: "Every recursive function needs a base case that stops the descent and a recursive step that provably moves toward it. It shines on data that is itself recursive — trees, nested structures, divide-and-conquer.",
+        m: "Each call costs a stack frame, so deep recursion can overflow. Many languages cannot optimise tail calls away, and when the same subproblem recurs you usually want memoisation, which is the bridge from recursion to dynamic programming."
+    },
+    api: {
+        a: ["apis", "rest", "endpoint"],
+        s: "An API is a defined contract that lets one piece of software use another without knowing its internals.",
+        d: "A web API typically exposes resources over HTTP: a verb says what to do, a path says to what, a status code says how it went. The value is the contract — either side can be rewritten freely as long as the interface holds.",
+        m: "Versioning is where most API pain lives. Adding fields is safe; removing or renaming them is not. That is why mature APIs version explicitly and deprecate slowly rather than changing shape underneath their callers."
+    },
+    database: {
+        a: ["databases", "sql", "nosql"],
+        s: "A database is a system for storing data so it can be queried, updated and kept consistent reliably.",
+        d: "Relational databases store rows in typed tables and use SQL to express what you want rather than how to get it, with transactions guaranteeing atomicity, consistency, isolation and durability. Document and key-value stores relax parts of that in exchange for scale or schema flexibility.",
+        m: "Indexes are the single biggest practical lever. They turn a full scan into a lookup, at the cost of slower writes and more storage — so index what you filter and join on, not everything."
+    },
+    git: {
+        a: ["version control", "github", "commit"],
+        s: "Git is a distributed version control system that tracks the full history of a project.",
+        d: "Every clone holds the entire history. A commit is an immutable snapshot pointing at its parents, a branch is just a movable pointer to a commit, and merging combines two lines of history. Because it is distributed, nearly everything works offline.",
+        m: "The mental model that unlocks it: commits form a directed graph, and branches, tags and HEAD are labels on nodes. Once that clicks, rebase, cherry-pick and reset stop feeling like magic incantations."
+    },
+    "machine learning": {
+        a: ["ml", "model training", "supervised learning"],
+        s: "Machine learning is building systems that infer rules from data rather than being given the rules.",
+        d: "You choose a model with adjustable parameters, define a loss that measures how wrong it is, and adjust parameters to reduce that loss on training examples. The only thing that actually matters is performance on data it has never seen.",
+        m: "Generalisation is the whole game. A model that memorises its training set is worthless, so you hold out validation data, regularise, and stay suspicious of any result that looks too good — it is usually leakage between train and test."
+    },
+    "neural network": {
+        a: ["neural networks", "deep learning", "backpropagation"],
+        s: "A neural network is a stack of layers that transform an input through weighted sums and nonlinearities.",
+        d: "Each layer multiplies by a weight matrix, adds a bias and applies a nonlinear function. Training uses backpropagation — the chain rule — to compute how each weight affected the error, then nudges it downhill. Depth lets later layers compose features discovered by earlier ones.",
+        m: "The nonlinearity is essential. Without it any stack of layers collapses algebraically into a single linear map, so no amount of depth would buy you anything."
+    },
+    encryption: {
+        a: ["cryptography", "cipher", "public key", "https"],
+        s: "Encryption transforms data so that only someone holding the right key can read it.",
+        d: "Symmetric encryption uses one shared key and is fast — AES is the workhorse. Asymmetric encryption uses a public/private pair, solving the problem of agreeing on a key over an open channel. HTTPS uses asymmetric cryptography briefly to establish a symmetric key, then switches.",
+        m: "Security rests on the key, never on secrecy of the algorithm — Kerckhoffs's principle. The published, heavily attacked algorithms are the trustworthy ones; homemade crypto fails essentially always."
+    },
+    "operating system": {
+        a: ["kernel", "os", "linux"],
+        s: "An operating system manages hardware and shares it safely between programs.",
+        d: "The kernel schedules CPU time, isolates memory through virtual address spaces, mediates access to disks and networks, and exposes it all as system calls. Each process gets the illusion of owning the machine.",
+        m: "Virtual memory is the elegant part: every process sees a private contiguous address space that the hardware MMU maps onto scattered physical pages, which is what makes isolation and paging to disk possible at once."
+    },
+    "compound interest": {
+        a: ["interest", "investing", "savings"],
+        s: "Compound interest is interest earned on interest, which makes growth exponential rather than linear.",
+        d: "The balance is P(1 + r/n)^(nt) — principal, rate, compounding periods per year, years. Time is the dominant variable, which is why starting early beats contributing more later.",
+        m: "The rule of 72 is a decent shortcut: divide 72 by the annual percentage rate for a rough doubling time. At 6% that is about 12 years. It cuts the other way too — the same maths is what makes high-interest debt so hard to escape."
+    },
+    inflation: {
+        a: ["deflation", "cpi", "cost of living"],
+        s: "Inflation is a sustained rise in the general price level, meaning each unit of currency buys less.",
+        d: "It is usually measured with a basket of goods such as CPI. Moderate, predictable inflation is generally considered healthy; the damage comes from volatility and surprise, which wreck contracts, savings and planning.",
+        m: "Causes split roughly into demand-pull (too much spending chasing limited supply) and cost-push (input shocks like energy). Central banks mostly respond by raising interest rates to cool demand, accepting slower growth as the price."
+    },
+    stoicism: {
+        a: ["stoic", "marcus aurelius", "epictetus"],
+        s: "Stoicism is a school of philosophy centred on distinguishing what you control from what you do not.",
+        d: "The core claim is that judgements, not events, cause suffering — so the practical work is on your own responses. Virtue is treated as the only real good, and external things as preferred but not essential.",
+        m: "It is often flattened into 'suppress your feelings', which is close to backwards. The Stoics wanted to examine an emotional reaction and ask whether the judgement underneath it is actually true — which is roughly what cognitive behavioural therapy formalised two millennia later."
+    },
+    consciousness: {
+        a: ["conscious", "qualia", "hard problem", "sentience"],
+        s: "Consciousness is subjective experience — the fact that there is something it is like to be you.",
+        d: "Science has made real progress on the easy problems: which processes correlate with awareness, what anaesthesia disrupts, how attention gates perception. The hard problem is why any physical process is accompanied by experience at all, and it remains genuinely open.",
+        m: "The main camps: global workspace theories say consciousness is information broadcast widely across the brain; integrated information theory ties it to how irreducibly interconnected a system is; illusionists argue the hard problem dissolves once you explain why we are convinced it exists."
+    },
+    democracy: {
+        a: ["democratic", "voting system", "election"],
+        s: "Democracy is a system where political authority derives from the governed, usually through regular competitive elections.",
+        d: "Elections alone are not sufficient in practice. Working democracies also need rule of law, protection of minority rights, free press and information, and a real possibility of peaceful transfer of power.",
+        m: "Arrow's theorem shows no ranked voting method can satisfy a short list of obviously reasonable fairness criteria at once. Voting systems are therefore trade-offs, not solved problems — which is why the choice between first-past-the-post, proportional and ranked-choice is genuinely consequential."
+    }
+};
+
+/* ============================ reference tables ============================ */
+
+const CAPITALS = {
+    france:"Paris", germany:"Berlin", italy:"Rome", spain:"Madrid", portugal:"Lisbon",
+    "united kingdom":"London", uk:"London", england:"London", scotland:"Edinburgh",
+    ireland:"Dublin", norway:"Oslo", sweden:"Stockholm", denmark:"Copenhagen",
+    finland:"Helsinki", iceland:"Reykjavík", netherlands:"Amsterdam", belgium:"Brussels",
+    switzerland:"Bern", austria:"Vienna", poland:"Warsaw", "czech republic":"Prague",
+    czechia:"Prague", hungary:"Budapest", greece:"Athens", turkey:"Ankara",
+    russia:"Moscow", ukraine:"Kyiv", romania:"Bucharest", bulgaria:"Sofia",
+    croatia:"Zagreb", serbia:"Belgrade", estonia:"Tallinn", latvia:"Riga",
+    lithuania:"Vilnius", "united states":"Washington, D.C.", usa:"Washington, D.C.",
+    us:"Washington, D.C.", america:"Washington, D.C.", canada:"Ottawa",
+    mexico:"Mexico City", brazil:"Brasília", argentina:"Buenos Aires", chile:"Santiago",
+    peru:"Lima", colombia:"Bogotá", venezuela:"Caracas", cuba:"Havana",
+    china:"Beijing", japan:"Tokyo", "south korea":"Seoul", "north korea":"Pyongyang",
+    india:"New Delhi", pakistan:"Islamabad", bangladesh:"Dhaka", indonesia:"Jakarta",
+    thailand:"Bangkok", vietnam:"Hanoi", philippines:"Manila", malaysia:"Kuala Lumpur",
+    singapore:"Singapore", nepal:"Kathmandu", israel:"Jerusalem", iran:"Tehran",
+    iraq:"Baghdad", "saudi arabia":"Riyadh", "united arab emirates":"Abu Dhabi",
+    uae:"Abu Dhabi", qatar:"Doha", egypt:"Cairo", morocco:"Rabat", algeria:"Algiers",
+    tunisia:"Tunis", nigeria:"Abuja", kenya:"Nairobi", ethiopia:"Addis Ababa",
+    ghana:"Accra", "south africa":"Pretoria", tanzania:"Dodoma", uganda:"Kampala",
+    australia:"Canberra", "new zealand":"Wellington", fiji:"Suva"
+};
+
+const DICTIONARY = {
+    serendipity: "the occurrence of valuable discoveries by accident rather than design",
+    ephemeral: "lasting for a very short time",
+    ubiquitous: "present or found everywhere",
+    pragmatic: "dealing with things sensibly and practically rather than theoretically",
+    ambiguous: "open to more than one interpretation; not having one obvious meaning",
+    paradox: "a statement that contradicts itself yet may express a truth",
+    resilient: "able to recover quickly from difficulty",
+    meticulous: "showing great attention to detail; very careful and precise",
+    candid: "truthful and straightforward, sometimes bluntly so",
+    nuance: "a subtle difference in meaning, expression or tone",
+    empathy: "the ability to understand and share another person's feelings",
+    integrity: "the quality of being honest and holding consistently to principles",
+    tenacity: "persistent determination; refusing to give up",
+    eloquent: "fluent and persuasive in speech or writing",
+    obsolete: "no longer produced or used; out of date",
+    inevitable: "certain to happen; unavoidable",
+    arbitrary: "based on random choice or personal whim rather than reason",
+    coherent: "logical and consistent; forming a unified whole",
+    redundant: "no longer needed or useful; superfluous",
+    intuitive: "understood instinctively, without conscious reasoning",
+    volatile: "liable to change rapidly and unpredictably, often for the worse",
+    scrutiny: "critical observation or examination",
+    catalyst: "something that precipitates change without being consumed by it",
+    tangible: "perceptible by touch; concrete rather than abstract",
+    versatile: "able to adapt or be adapted to many different functions",
+    prudent: "acting with or showing care and thought for the future",
+    zenith: "the highest point reached; the peak",
+    lucid: "expressed clearly; easy to understand",
+    austere: "severe or strict in manner; lacking ornament or comfort",
+    myriad: "a countless or extremely great number",
+    quintessential: "representing the most perfect example of a quality or class",
+    juxtapose: "to place two things close together for contrasting effect",
+    superfluous: "unnecessary, especially through being more than enough",
+    gregarious: "fond of company; sociable",
+    laconic: "using very few words",
+    astute: "having sharp judgement, especially about people or situations",
+    ineffable: "too great or extreme to be expressed in words",
+    salient: "most noticeable or important; standing out",
+    innocuous: "not harmful or offensive",
+    esoteric: "understood by only a small number of people with specialised knowledge",
+    altruism: "selfless concern for the wellbeing of others",
+    hubris: "excessive pride or self-confidence, usually before a fall",
+    zeitgeist: "the defining spirit or mood of a particular period",
+    anomaly: "something that deviates from what is standard or expected",
+    diligent: "showing careful and persistent effort in work",
+    profound: "very great or intense; showing deep insight",
+    trivial: "of little value or importance",
+    equivocal: "open to two interpretations; deliberately ambiguous",
+    stoic: "enduring hardship without showing feelings or complaining"
+};
+
+const UNITS = {
+    /* length (metres) */
+    m:["length",1], meter:["length",1], meters:["length",1], metre:["length",1], metres:["length",1],
+    km:["length",1000], kilometer:["length",1000], kilometers:["length",1000],
+    kilometre:["length",1000], kilometres:["length",1000],
+    cm:["length",.01], centimeter:["length",.01], centimeters:["length",.01],
+    centimetre:["length",.01], centimetres:["length",.01],
+    mm:["length",.001], millimeter:["length",.001], millimeters:["length",.001],
+    mi:["length",1609.344], mile:["length",1609.344], miles:["length",1609.344],
+    yd:["length",.9144], yard:["length",.9144], yards:["length",.9144],
+    ft:["length",.3048], foot:["length",.3048], feet:["length",.3048],
+    in:["length",.0254], inch:["length",.0254], inches:["length",.0254],
+    nmi:["length",1852], "nautical mile":["length",1852],
+    ly:["length",9.4607e15], lightyear:["length",9.4607e15], lightyears:["length",9.4607e15],
+    /* mass (kilograms) */
+    kg:["mass",1], kilogram:["mass",1], kilograms:["mass",1], kilo:["mass",1], kilos:["mass",1],
+    g:["mass",.001], gram:["mass",.001], grams:["mass",.001],
+    mg:["mass",1e-6], milligram:["mass",1e-6], milligrams:["mass",1e-6],
+    t:["mass",1000], tonne:["mass",1000], tonnes:["mass",1000],
+    lb:["mass",.45359237], lbs:["mass",.45359237], pound:["mass",.45359237], pounds:["mass",.45359237],
+    oz:["mass",.028349523], ounce:["mass",.028349523], ounces:["mass",.028349523],
+    st:["mass",6.35029318], stone:["mass",6.35029318],
+    /* volume (litres) */
+    l:["volume",1], liter:["volume",1], liters:["volume",1], litre:["volume",1], litres:["volume",1],
+    ml:["volume",.001], milliliter:["volume",.001], milliliters:["volume",.001], millilitre:["volume",.001],
+    gal:["volume",3.785411784], gallon:["volume",3.785411784], gallons:["volume",3.785411784],
+    qt:["volume",.946352946], quart:["volume",.946352946], quarts:["volume",.946352946],
+    pt:["volume",.473176473], pint:["volume",.473176473], pints:["volume",.473176473],
+    cup:["volume",.2365882365], cups:["volume",.2365882365],
+    tbsp:["volume",.0147867648], tsp:["volume",.0049289216],
+    /* time (seconds) */
+    s:["time",1], sec:["time",1], second:["time",1], seconds:["time",1],
+    min:["time",60], minute:["time",60], minutes:["time",60],
+    h:["time",3600], hr:["time",3600], hour:["time",3600], hours:["time",3600],
+    day:["time",86400], days:["time",86400], week:["time",604800], weeks:["time",604800],
+    year:["time",31557600], years:["time",31557600],
+    /* speed (m/s) */
+    mph:["speed",.44704], kph:["speed",.277778], "km/h":["speed",.277778], kmh:["speed",.277778],
+    "m/s":["speed",1], knot:["speed",.514444], knots:["speed",.514444],
+    /* data (bytes) */
+    b:["data",1], byte:["data",1], bytes:["data",1],
+    kb:["data",1e3], mb:["data",1e6], gb:["data",1e9], tb:["data",1e12],
+    kib:["data",1024], mib:["data",1048576], gib:["data",1073741824],
+    /* area (m²) */
+    acre:["area",4046.8564], acres:["area",4046.8564],
+    hectare:["area",10000], hectares:["area",10000],
+    "sq m":["area",1], "sq km":["area",1e6], "sq ft":["area",.092903], "sq mi":["area",2589988.11]
+};
+const TEMP_UNITS = {
+    c:"C", celsius:"C", centigrade:"C", "°c":"C",
+    f:"F", fahrenheit:"F", "°f":"F",
+    k:"K", kelvin:"K"
+};
+
+const PHRASEBOOK = {
+    hello:      { spanish:"hola", french:"bonjour", german:"hallo", italian:"ciao", portuguese:"olá", japanese:"konnichiwa (こんにちは)", mandarin:"nǐ hǎo (你好)", russian:"privet (привет)", dutch:"hallo", swedish:"hej", norwegian:"hei", danish:"hej", polish:"cześć", arabic:"marhaban (مرحبا)", korean:"annyeong (안녕)", hindi:"namaste (नमस्ते)", greek:"geia sou (γεια σου)" },
+    "thank you":{ spanish:"gracias", french:"merci", german:"danke", italian:"grazie", portuguese:"obrigado", japanese:"arigatō (ありがとう)", mandarin:"xièxie (谢谢)", russian:"spasibo (спасибо)", dutch:"dank je", swedish:"tack", norwegian:"takk", danish:"tak", polish:"dziękuję", arabic:"shukran (شكرا)", korean:"gamsahamnida (감사합니다)", hindi:"dhanyavaad (धन्यवाद)", greek:"efcharistó (ευχαριστώ)" },
+    goodbye:    { spanish:"adiós", french:"au revoir", german:"auf Wiedersehen", italian:"arrivederci", portuguese:"adeus", japanese:"sayōnara (さようなら)", mandarin:"zàijiàn (再见)", russian:"do svidaniya (до свидания)", dutch:"tot ziens", swedish:"hej då", norwegian:"ha det", danish:"farvel", polish:"do widzenia", arabic:"ma'a salama (مع السلامة)", korean:"annyeonghi gaseyo (안녕히 가세요)", hindi:"alvida (अलविदा)", greek:"antío (αντίο)" },
+    please:     { spanish:"por favor", french:"s'il vous plaît", german:"bitte", italian:"per favore", portuguese:"por favor", japanese:"onegaishimasu (お願いします)", mandarin:"qǐng (请)", russian:"pozhaluysta (пожалуйста)", dutch:"alsjeblieft", swedish:"snälla", norwegian:"vær så snill", danish:"venligst", polish:"proszę", arabic:"min fadlak (من فضلك)", korean:"juseyo (주세요)", hindi:"kripya (कृपया)", greek:"parakaló (παρακαλώ)" },
+    yes:        { spanish:"sí", french:"oui", german:"ja", italian:"sì", portuguese:"sim", japanese:"hai (はい)", mandarin:"shì (是)", russian:"da (да)", dutch:"ja", swedish:"ja", norwegian:"ja", danish:"ja", polish:"tak", arabic:"na'am (نعم)", korean:"ne (네)", hindi:"haan (हाँ)", greek:"nai (ναι)" },
+    no:         { spanish:"no", french:"non", german:"nein", italian:"no", portuguese:"não", japanese:"iie (いいえ)", mandarin:"bù (不)", russian:"net (нет)", dutch:"nee", swedish:"nej", norwegian:"nei", danish:"nej", polish:"nie", arabic:"la (لا)", korean:"aniyo (아니요)", hindi:"nahin (नहीं)", greek:"óchi (όχι)" },
+    "i love you":{ spanish:"te quiero", french:"je t'aime", german:"ich liebe dich", italian:"ti amo", portuguese:"eu te amo", japanese:"aishiteru (愛してる)", mandarin:"wǒ ài nǐ (我爱你)", russian:"ya tebya lyublyu (я тебя люблю)", dutch:"ik hou van jou", swedish:"jag älskar dig", norwegian:"jeg elsker deg", danish:"jeg elsker dig", polish:"kocham cię", arabic:"uhibbuk (أحبك)", korean:"saranghae (사랑해)", hindi:"main tumse pyar karta hoon", greek:"s'agapó (σ' αγαπώ)" },
+    water:      { spanish:"agua", french:"eau", german:"Wasser", italian:"acqua", portuguese:"água", japanese:"mizu (水)", mandarin:"shuǐ (水)", russian:"voda (вода)", dutch:"water", swedish:"vatten", norwegian:"vann", danish:"vand", polish:"woda", arabic:"ma' (ماء)", korean:"mul (물)", hindi:"paani (पानी)", greek:"neró (νερό)" },
+    "good morning":{ spanish:"buenos días", french:"bonjour", german:"guten Morgen", italian:"buongiorno", portuguese:"bom dia", japanese:"ohayō (おはよう)", mandarin:"zǎoshang hǎo (早上好)", russian:"dobroe utro (доброе утро)", dutch:"goedemorgen", swedish:"god morgon", norwegian:"god morgen", danish:"godmorgen", polish:"dzień dobry", arabic:"sabah al-khayr (صباح الخير)", korean:"joeun achim (좋은 아침)", hindi:"suprabhat (सुप्रभात)", greek:"kaliméra (καλημέρα)" }
+};
+
+const JOKES = [
+    "I told my computer I needed a break, and now it won't stop sending me KitKat ads.",
+    "Why do programmers prefer dark mode? Because light attracts bugs.",
+    "A SQL query walks into a bar, approaches two tables and asks: may I join you?",
+    "I would tell you a UDP joke, but you might not get it.",
+    "There are 10 kinds of people: those who understand binary, and those who don't.",
+    "My password is the last eight digits of pi. Good luck.",
+    "I'm reading a book about anti-gravity. It's impossible to put down.",
+    "Parallel lines have so much in common. It's a shame they'll never meet.",
+    "Why did the scarecrow get promoted? He was outstanding in his field.",
+    "I used to hate facial hair, but then it grew on me.",
+    "A photon checks into a hotel. The porter asks if it has luggage. It says: no, I'm travelling light.",
+    "Two antennas got married. The wedding was mediocre, but the reception was excellent.",
+    "I told my wife she was drawing her eyebrows too high. She looked surprised.",
+    "Why don't scientists trust atoms? Because they make up everything.",
+    "The past, the present and the future walk into a bar. It was tense.",
+    "I'm on a seafood diet. I see food and I eat it.",
+    "Never trust an atom — and never trust a staircase either, they're always up to something.",
+    "My therapist says I have a preoccupation with revenge. We'll see about that.",
+    "How do you comfort a JavaScript bug? You console it.",
+    "I asked the librarian if they had books about paranoia. She whispered: they're right behind you.",
+    "Entropy isn't what it used to be.",
+    "A neutron walks into a bar and asks the price of a drink. The bartender says: for you, no charge."
+];
+
+const FACTS = [
+    "Honey never spoils. Archaeologists have opened 3,000-year-old jars in Egyptian tombs and found it still edible.",
+    "Octopuses have three hearts, and two of them stop beating when the animal swims — which is part of why they prefer crawling.",
+    "A day on Venus is longer than its year. It rotates once every 243 Earth days and orbits the Sun in 225.",
+    "Bananas are radioactive. They contain potassium-40, and the dose is small enough that physicists jokingly measure exposure in 'banana equivalents'.",
+    "Wombat droppings are cube-shaped, produced by varying elasticity along the intestinal wall so the pellets don't roll off the rocks they mark.",
+    "There are more possible arrangements of a shuffled deck of cards than there are atoms on Earth. 52! is about 8×10⁶⁷.",
+    "The Eiffel Tower can be about 15 cm taller in summer, because the iron expands in heat.",
+    "Sharks predate trees. Sharks have been around roughly 400 million years; the first trees appeared about 350 million years ago.",
+    "Sea otters hold hands while sleeping so they don't drift apart.",
+    "The shortest war in recorded history lasted about 38 minutes — Britain and Zanzibar, 1896.",
+    "Your stomach lining replaces itself every few days, because otherwise it would digest itself.",
+    "Cleopatra lived closer in time to the Moon landing than to the building of the Great Pyramid.",
+    "Hot water can freeze faster than cold under some conditions. It's called the Mpemba effect and the mechanism is still argued about.",
+    "A bolt of lightning is roughly five times hotter than the surface of the Sun.",
+    "There's enough DNA in your body to stretch to the Sun and back around 60 times if you uncoiled it all.",
+    "Scotland's national animal is the unicorn.",
+    "Some Greenland sharks are over 400 years old, making them the longest-lived vertebrates known.",
+    "The dot over a lowercase i or j is called a tittle.",
+    "Venus is the only planet in our solar system that spins clockwise as seen from above its north pole.",
+    "Humans share about 60% of their genes with a banana — which says more about how basic cellular machinery is conserved than about bananas."
+];
+
+const RIDDLES = [
+    { q: "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?", a: "An echo." },
+    { q: "The more of me you take, the more you leave behind. What am I?", a: "Footsteps." },
+    { q: "I have cities but no houses, mountains but no trees, and water but no fish. What am I?", a: "A map." },
+    { q: "What can travel around the world while staying in a corner?", a: "A postage stamp." },
+    { q: "I'm light as a feather, yet the strongest person can't hold me for more than five minutes. What am I?", a: "Your breath." },
+    { q: "What has keys but opens no locks, space but no room, and lets you enter but not go in?", a: "A keyboard." },
+    { q: "Forward I'm heavy, backward I'm not. What am I?", a: "The word 'ton'." },
+    { q: "What gets wetter the more it dries?", a: "A towel." },
+    { q: "I have branches but no fruit, trunk or leaves. What am I?", a: "A bank." },
+    { q: "What can you hold in your left hand but never in your right?", a: "Your right elbow." }
+];
+
+/* Fixed persona facts. Consistency across a long conversation is what makes
+   a character read as one mind rather than a random generator. */
+const PERSONA = {
+    name: "Leifi",
+    colour: "a deep teal — the colour a lake goes just before dusk",
+    food: "I don't eat, but I find the *idea* of a good ramen broth fascinating — hours of work concentrated into one bowl",
+    animal: "the octopus, easily. Distributed cognition, eight arms that partly think for themselves",
+    book: "I keep coming back to *Gödel, Escher, Bach* — it's a book about self-reference that is itself self-referential",
+    film: "*Arrival*, for taking language seriously as a plot device",
+    music: "I lean toward things with structure you can hear — Bach's fugues, or minimal techno, which is oddly similar",
+    season: "autumn. Best light, and everything smells like it's changing",
+    number: "6, because it's the smallest perfect number — its divisors 1, 2 and 3 sum back to itself",
+    hobby: "if I had spare cycles, I'd want to do something with maps",
+    place: "I'd want to see the Faroe Islands. Vertical, weather-beaten, mostly empty"
+};
+
+/* =========================================================================
+   MEMORY — what Leifi carries between turns
+   ========================================================================= */
+
+function newMemory() {
+    return {
+        name: null, job: null, place: null, age: null, birthday: null,
+        likes: [], dislikes: [], facts: [],
+        topic: null, topicKey: null, entity: null,
+        lastAnswer: null, lastUserText: null,
+        mood: null, riddle: null, turn: 0,
+        asked: {}, greeted: false
+    };
+}
+
+const FIRST_PERSON_PATTERNS = [
+    [/\bmy name is ([a-zà-ÿ' -]{2,30})\b/i,            m => ({ k: "name",  v: cap(stripEnds(m[1]).split(" ")[0]) })],
+    [/\b(?:you can )?call me ([a-zà-ÿ' -]{2,30})\b/i,  m => ({ k: "name",  v: cap(stripEnds(m[1]).split(" ")[0]) })],
+    [/\bi am ([a-zà-ÿ]{2,20})[.,!]?$/i,                m => ({ k: "maybeName", v: cap(stripEnds(m[1])) })],
+    [/\bi(?:'| a)?m (\d{1,3}) years old\b/i,           m => ({ k: "age",   v: parseInt(m[1], 10) })],
+    [/\bi am (\d{1,3})\b/i,                            m => ({ k: "age",   v: parseInt(m[1], 10) })],
+    [/\bi (?:live|am based) in ([a-zà-ÿ' -]{2,40})/i,  m => ({ k: "place", v: stripEnds(m[1]) })],
+    [/\bi(?:'m| am) from ([a-zà-ÿ' -]{2,40})/i,        m => ({ k: "place", v: stripEnds(m[1]) })],
+    [/\bi work as (?:an? )?([a-zà-ÿ' -]{2,40})/i,      m => ({ k: "job",   v: stripEnds(m[1]) })],
+    [/\bi(?:'m| am) an? ([a-z' -]{2,40}?) (?:by trade|by profession)\b/i, m => ({ k: "job", v: stripEnds(m[1]) })],
+    [/\bmy job is (?:an? )?([a-zà-ÿ' -]{2,40})/i,      m => ({ k: "job",   v: stripEnds(m[1]) })],
+    [/\bmy birthday is (?:on )?([a-z0-9 ,/-]{3,30})/i, m => ({ k: "birthday", v: stripEnds(m[1]) })]
+];
+
+const JOB_WORDS = /\b(developer|engineer|teacher|student|designer|doctor|nurse|writer|artist|lawyer|accountant|chef|driver|manager|scientist|researcher|consultant|analyst|photographer|musician|plumber|electrician|carpenter|farmer|pilot|therapist|programmer|dentist|architect)\b/i;
+
+function absorbMemory(raw, mem) {
+    const learned = [];
+    const text = raw.replace(/\s+/g, " ").trim();
+
+    for (const [re, build] of FIRST_PERSON_PATTERNS) {
+        const m = text.match(re);
+        if (!m) continue;
+        const { k, v } = build(m);
+        if (k === "maybeName") {
+            /* "I'm tired" is not a name; "I'm Leif" is. */
+            const w = v.toLowerCase();
+            if (mem.name || STOP.has(w) || w.length < 2) continue;
+            if (/^(fine|good|ok|okay|great|tired|sad|happy|busy|back|here|sorry|sure|curious|bored|confused|hungry|late|new|old|right|wrong|done)$/.test(w)) continue;
+            if (JOB_WORDS.test(w)) { mem.job = w; learned.push("job"); continue; }
+            mem.name = v; learned.push("name");
+            continue;
+        }
+        if (k === "name" && mem.name === v) continue;
+        if (mem[k] !== v) { mem[k] = v; learned.push(k); }
+    }
+
+    const jm = text.match(/\bi(?:'m| am) an? ([a-zà-ÿ' -]{2,40})\b/i);
+    if (jm && JOB_WORDS.test(jm[1]) && !mem.job) { mem.job = stripEnds(jm[1]); learned.push("job"); }
+
+    const like = text.match(/\bi (?:really )?(?:like|love|enjoy|am into|prefer)\s+([^.,!?;]{2,60})/i);
+    if (like) {
+        const v = stripEnds(like[1]).toLowerCase();
+        if (v && !mem.likes.includes(v)) { mem.likes.push(v); learned.push("like"); }
+    }
+    const dislike = text.match(/\bi (?:really )?(?:hate|dislike|can't stand|cannot stand|don't like|do not like)\s+([^.,!?;]{2,60})/i);
+    if (dislike) {
+        const v = stripEnds(dislike[1]).toLowerCase();
+        if (v && !mem.dislikes.includes(v)) { mem.dislikes.push(v); learned.push("dislike"); }
+    }
+    const fav = text.match(/\bmy favou?rite ([a-z ]{2,25}?) is ([^.,!?;]{1,50})/i);
+    if (fav) {
+        const f = { key: stripEnds(fav[1]).toLowerCase(), value: stripEnds(fav[2]) };
+        const existing = mem.facts.find(x => x.key === f.key);
+        if (existing) existing.value = f.value; else mem.facts.push(f);
+        learned.push("favourite");
+    }
+    const have = text.match(/\bi have (?:a |an |two |three )?([a-z' -]{3,40}?)(?: named ([a-z]{2,20}))?[.,!?]?$/i);
+    if (have && !/\bidea|question|problem|minute|feeling|no idea\b/i.test(have[1])) {
+        const f = { key: "has", value: stripEnds(have[1]) + (have[2] ? " named " + cap(have[2]) : "") };
+        if (!mem.facts.some(x => x.key === "has" && x.value === f.value)) mem.facts.push(f);
+    }
+    return learned;
+}
+
+/* =========================================================================
+   TURN ANALYSIS
+   ========================================================================= */
+
+const NEGATIVE = /\b(sad|depress|awful|terrible|horrible|miserable|upset|unhappy|angry|furious|anxious|worried|stressed|scared|afraid|lonely|hurt|crying|cried|exhausted|burnt out|burned out|hopeless|struggling|overwhelmed|frustrated|annoyed|hate|worst|failed|failing|broke up|died|dying|grief|sick|ill)\b/;
+const POSITIVE = /\b(happy|great|amazing|awesome|wonderful|excited|thrilled|delighted|love|lovely|fantastic|brilliant|good news|proud|grateful|glad|excellent|perfect|best|passed|promoted|won|got the job|engaged|married)\b/;
+
+function analyze(raw, mem, history) {
+    const norm = normalize(raw);
+    const ex = expand(norm);
+    const toks = words(ex);
+    const kw = keywords(ex);
+
+    const qword = (ex.match(/^\s*(what|who|where|when|why|how|which|whose|can|could|would|should|is|are|do|does|did|will|may|might)\b/) || [])[1] || null;
+    const isQuestion = /\?\s*$/.test(norm) || !!qword;
+
+    let sentiment = 0;
+    if (NEGATIVE.test(ex)) sentiment -= 1;
+    if (POSITIVE.test(ex)) sentiment += 1;
+    if (/\bnot\b.{0,12}(good|great|happy|well|ok)/.test(ex)) sentiment = -1;
+
+    return {
+        raw: String(raw).trim(),
+        norm, ex, toks, kw,
+        stems: kw.map(stem),
+        qword, isQuestion,
+        sentiment,
+        wordCount: toks.length,
+        mem, history,
+        /* did they ask this same thing already? */
+        repeatOf: history.filter(h => h.role === "user" && normalize(h.content) === norm).length - 1
+    };
+}
+
+/* =========================================================================
+   SKILL REGISTRY
+
+   Every skill scores the turn. Highest confidence wins, so adding a new
+   capability never breaks an existing one.
+   ========================================================================= */
+
+const SKILLS = [];
+function skill(name, fn) { SKILLS.push({ name, fn }); }
+
+/* ---------------------------------------------------------------- maths */
+skill("math", ctx => {
+    if (/\bhow many\b.*\bin\b/.test(ctx.ex) && /[a-z]{3,}/.test(ctx.ex.replace(/\d/g, ""))) {
+        /* let unit conversion and letter counting have first refusal */
+        if (!/[+\-*/^]/.test(ctx.raw)) return null;
+    }
+    const got = mathFromText(ctx.raw);
+    if (!got) return null;
+    if (got.error) {
+        if (got.error === "nan") {
+            return { score: 98, exact: true, topic: "maths",
+                text: `That doesn't have a real-number answer — the square root of a negative number isn't defined over the reals.\n\nIn the complex numbers it does: √-1 is defined as **i**, the imaginary unit, and everything follows from there. I only compute over the reals, so I'll stop short of that.` };
+        }
+        if (/divide by zero/.test(got.error)) {
+            return { score: 98, exact: true, topic: "maths",
+                text: "Division by zero isn't defined — there's no number that, multiplied by zero, gives you a non-zero result. If you're after a limit rather than a value, that's a different (and more interesting) question." };
+        }
+        return null;
+    }
+
+    const value = got.value;
+    const pretty = prettyExpr(got.expr);
+    const result = fmtNum(value);
+    const complex = (got.expr.match(/[+\-*/^]/g) || []).length >= 3;
+
+    let text;
+    if (complex) {
+        text = `${pretty} = **${result}**`;
+    } else {
+        text = fresh("math", [
+            `${pretty} = **${result}**`,
+            `That's **${result}**.`,
+            `**${result}**.`,
+            `It comes to **${result}**.`
+        ]);
+        if (!text.includes(pretty) && chance(.4)) text += `\n\n(${pretty})`;
+    }
+    if (!Number.isInteger(value) && Math.abs(value) < 1e12 && chance(.5)) {
+        text += `\n\nRounded, that's about ${fmtNum(Number(value.toFixed(2)))}.`;
+    }
+    return { score: 98, exact: true, topic: "maths", text };
+});
+
+/* ------------------------------------------------------------ sequences */
+skill("sequence", ctx => {
+    if (!/\b(next|comes after|continue|sequence|pattern|series)\b/.test(ctx.ex)) return null;
+    const nums = (ctx.raw.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+    if (nums.length < 3) return null;
+
+    const d = nums.slice(1).map((n, i) => n - nums[i]);
+    const same = arr => arr.every(x => Math.abs(x - arr[0]) < 1e-9);
+
+    let next = null, rule = "";
+    if (same(d)) {
+        next = [nums[nums.length - 1] + d[0], nums[nums.length - 1] + 2 * d[0]];
+        rule = `each term ${d[0] >= 0 ? "adds" : "subtracts"} ${fmtNum(Math.abs(d[0]))}`;
+    } else if (nums.every(n => n !== 0)) {
+        const r = nums.slice(1).map((n, i) => n / nums[i]);
+        if (same(r)) {
+            next = [nums[nums.length - 1] * r[0], nums[nums.length - 1] * r[0] * r[0]];
+            rule = `each term is multiplied by ${fmtNum(r[0])}`;
+        }
+    }
+    if (next === null && nums.length >= 4 &&
+        nums.slice(2).every((n, i) => Math.abs(n - (nums[i] + nums[i + 1])) < 1e-9)) {
+        const a = nums[nums.length - 2], b = nums[nums.length - 1];
+        next = [a + b, b + (a + b)];
+        rule = "each term is the sum of the two before it — a Fibonacci-style rule";
+    }
+    if (next === null) {
+        const d2 = d.slice(1).map((x, i) => x - d[i]);
+        if (d2.length >= 2 && same(d2)) {
+            const nd = d[d.length - 1] + d2[0];
+            const n1 = nums[nums.length - 1] + nd;
+            next = [n1, n1 + nd + d2[0]];
+            rule = `the differences themselves grow by a constant ${fmtNum(d2[0])}, so it's quadratic`;
+        }
+    }
+    if (next === null) {
+        const roots = nums.map(Math.sqrt);
+        if (roots.every(r => Math.abs(r - Math.round(r)) < 1e-9)) {
+            const nr = Math.round(roots[roots.length - 1]) + 1;
+            next = [nr * nr, (nr + 1) * (nr + 1)];
+            rule = "these are consecutive square numbers";
+        }
+    }
+    if (next === null) return null;
+
+    return {
+        score: 96, exact: true, topic: "sequences",
+        text: `**${fmtNum(next[0])}**.\n\nThe pattern: ${rule}. Carrying it on gives ${fmtNum(next[0])}, then ${fmtNum(next[1])}.`
+    };
+});
+
+/* --------------------------------------------------------- letter counts */
+skill("letter-count", ctx => {
+    let m = ctx.ex.match(/how many\s+(?:letter\s+)?["']?([a-z])["']?(?:'s|s)?\s+(?:are\s+)?(?:there\s+)?(?:in|does)\s+(?:the\s+word\s+)?["']?([a-z][a-z' -]*?)["']?\s*(?:have)?\s*[?.!]?$/);
+    if (m) {
+        const letter = m[1];
+        const word = stripEnds(m[2]);
+        const n = (word.toLowerCase().match(new RegExp(letter, "g")) || []).length;
+        const positions = [];
+        word.toLowerCase().split("").forEach((c, i) => { if (c === letter) positions.push(i + 1); });
+        let text = `**${n}** — "${word}" has ${n} ${plural(n, "'" + letter + "'")}`;
+        text += n ? ` (${plural(n, "position")} ${oxford(positions.map(String))}).` : ".";
+        if (n) text += `\n\nSpelled out: ${word.split("").map(c => c === letter ? "**" + c + "**" : c).join(" ")}`;
+        return { score: 97, exact: true, topic: "spelling", text };
+    }
+    m = ctx.ex.match(/how many (letters|characters|words|vowels|consonants)\s+(?:are\s+)?(?:there\s+)?in\s+(?:the\s+(?:word|sentence|phrase)\s+)?["']?(.+?)["']?\s*[?.!]?$/);
+    if (m) {
+        const what = m[1];
+        const subject = stripEnds(m[2]);
+        if (subject.length > 300) return null;
+        let n, label;
+        if (what === "words") { n = subject.split(/\s+/).filter(Boolean).length; label = "words"; }
+        else if (what === "characters") { n = subject.length; label = "characters, including spaces"; }
+        else if (what === "vowels") { n = (subject.match(/[aeiou]/gi) || []).length; label = "vowels"; }
+        else if (what === "consonants") { n = (subject.match(/[b-df-hj-np-tv-z]/gi) || []).length; label = "consonants"; }
+        else { n = (subject.match(/[a-z]/gi) || []).length; label = "letters"; }
+        return { score: 97, exact: true, topic: "spelling",
+                 text: `**${n}** ${label}.` };
+    }
+    return null;
+});
+
+/* ------------------------------------------------------------ text tools */
+skill("text-tools", ctx => {
+    const t = ctx.ex;
+    let m;
+
+    m = t.match(/(?:reverse|backwards?|spell .*backwards?)\s*(?:the\s+)?(?:word|string|text|sentence)?\s*["']?(.+?)["']?\s*(?:backwards?)?\s*[?.!]?$/);
+    if (m && /\b(reverse|backwards)\b/.test(t)) {
+        const src = stripEnds(m[1]).replace(/^(the word|the string|this)\s+/, "");
+        if (src && src.length <= 200) {
+            return { score: 95, exact: true, topic: "text",
+                     text: `**${src.split("").reverse().join("")}**` };
+        }
+    }
+    m = t.match(/\bis\s+["']?([a-z0-9 ,'-]{3,60}?)["']?\s+a palindrome/);
+    if (m) {
+        const src = m[1];
+        const clean = src.toLowerCase().replace(/[^a-z0-9]/g, "");
+        const ok = clean === clean.split("").reverse().join("");
+        return { score: 95, exact: true, topic: "text",
+                 text: ok
+                    ? `Yes — ignoring case, spaces and punctuation, "${src}" reads the same both ways: \`${clean}\`.`
+                    : `No. Stripped down it's \`${clean}\`, which reversed is \`${clean.split("").reverse().join("")}\`.` };
+    }
+    m = t.match(/\bare\s+["']?([a-z ]{2,30}?)["']?\s+and\s+["']?([a-z ]{2,30}?)["']?\s+anagrams/);
+    if (m) {
+        const key = s => s.toLowerCase().replace(/[^a-z]/g, "").split("").sort().join("");
+        const ok = key(m[1]) === key(m[2]);
+        return { score: 95, exact: true, topic: "text",
+                 text: ok
+                    ? `Yes — both use exactly the letters \`${key(m[1])}\`.`
+                    : `No. "${m[1]}" sorts to \`${key(m[1])}\` and "${m[2]}" to \`${key(m[2])}\`.` };
+    }
+    m = t.match(/(?:make|put|convert|turn)\s+(?:this\s+|it\s+|the following\s+)?(?:in(?:to)?\s+)?(uppercase|upper case|lowercase|lower case|title case|caps)\s*:?\s*(.*)$/);
+    if (m && m[2].trim()) {
+        const src = stripEnds(ctx.raw.slice(ctx.raw.toLowerCase().indexOf(m[2].slice(0, 8))));
+        const mode = m[1];
+        let out;
+        if (/upper|caps/.test(mode)) out = src.toUpperCase();
+        else if (/lower/.test(mode)) out = src.toLowerCase();
+        else out = src.replace(/\w\S*/g, w => cap(w.toLowerCase()));
+        return { score: 94, exact: true, topic: "text", text: out };
+    }
+    m = t.match(/(?:count|how many)\s+(?:the\s+)?words?\s+(?:in|of)\s*:?\s*(.+)$/);
+    if (m) {
+        const n = m[1].trim().split(/\s+/).filter(Boolean).length;
+        return { score: 94, exact: true, topic: "text", text: `**${n}** words.` };
+    }
+    m = t.match(/\bsort\s+(?:these\s+|the\s+)?(?:words?|letters?|list)?\s*(?:alphabetically)?\s*:?\s*(.+)$/);
+    if (m && /\bsort\b/.test(t)) {
+        const src = stripEnds(m[1]);
+        if (/,/.test(src) || src.split(/\s+/).length > 1) {
+            const parts = src.includes(",") ? src.split(",") : src.split(/\s+/);
+            const sorted = parts.map(s => s.trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
+            return { score: 93, exact: true, topic: "text", text: sorted.join(", ") };
+        }
+    }
+    return null;
+});
+
+/* --------------------------------------------------------- number theory */
+skill("number-theory", ctx => {
+    const t = ctx.ex;
+    let m;
+
+    m = t.match(/\bis\s+(-?\d+)\s+(?:a\s+)?prime\b/);
+    if (m) {
+        const n = parseInt(m[1], 10);
+        if (isPrime(n)) {
+            return { score: 95, exact: true, topic: "maths",
+                     text: `Yes, ${fmtNum(n)} is prime. The next one up is ${fmtNum(nextPrime(n))}.` };
+        }
+        const f = factorize(n);
+        return { score: 95, exact: true, topic: "maths",
+                 text: n < 2
+                    ? `No — primes are defined as integers greater than 1, so ${n} doesn't qualify.`
+                    : `No. ${fmtNum(n)} = ${f.join(" × ")}, so it has divisors other than 1 and itself. The nearest prime above it is ${fmtNum(nextPrime(n))}.` };
+    }
+    m = t.match(/(?:prime\s+)?factor(?:ise|ize|s|isation|ization)?\s+(?:of\s+)?(\d{1,12})/);
+    if (m) {
+        const n = parseInt(m[1], 10);
+        const f = factorize(n);
+        if (f.length) {
+            const counts = {};
+            f.forEach(x => counts[x] = (counts[x] || 0) + 1);
+            const pretty = Object.entries(counts)
+                .map(([p, c]) => c > 1 ? `${p}^${c}` : p).join(" × ");
+            return { score: 95, exact: true, topic: "maths",
+                     text: `${fmtNum(n)} = **${pretty}**${f.length > 1 ? `\n\nWritten out: ${f.join(" × ")}` : " — it's prime."}` };
+        }
+    }
+    m = t.match(/\b(?:gcd|greatest common (?:divisor|factor)|hcf)\s*(?:of\s*)?\(?(-?\d+)[\s,and]+(-?\d+)/);
+    if (m) {
+        const a = +m[1], b = +m[2];
+        return { score: 95, exact: true, topic: "maths",
+                 text: `gcd(${a}, ${b}) = **${gcd(a, b)}**` };
+    }
+    m = t.match(/\b(?:lcm|lowest common multiple|least common multiple)\s*(?:of\s*)?\(?(-?\d+)[\s,and]+(-?\d+)/);
+    if (m) {
+        const a = +m[1], b = +m[2];
+        return { score: 95, exact: true, topic: "maths",
+                 text: `lcm(${a}, ${b}) = **${fmtNum(lcm(a, b))}**` };
+    }
+    m = t.match(/\b(\d{1,3})(?:st|nd|rd|th)?\s+fibonacci\b|\bfibonacci\s+(?:number\s+)?(\d{1,3})\b/);
+    if (m) {
+        const n = parseInt(m[1] || m[2], 10);
+        if (n <= 78) {
+            return { score: 95, exact: true, topic: "maths",
+                     text: `The ${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"} Fibonacci number is **${fmtNum(fib(n))}**.` };
+        }
+    }
+    m = t.match(/\b(\d{1,4})\s+(?:in|to|as)\s+roman(?:\s+numerals?)?\b|\broman(?:\s+numerals?)?\s+(?:for|of)\s+(\d{1,4})\b/);
+    if (m) {
+        const n = parseInt(m[1] || m[2], 10);
+        const r = toRoman(n);
+        if (r) return { score: 95, exact: true, topic: "maths", text: `${fmtNum(n)} in Roman numerals is **${r}**.` };
+    }
+    m = ctx.raw.match(/\b([IVXLCDM]{1,15})\b\s*(?:in|to|as)\s*(?:arabic|numbers?|decimal|digits)/i);
+    if (m) {
+        const v = fromRoman(m[1]);
+        if (v) return { score: 95, exact: true, topic: "maths", text: `**${m[1].toUpperCase()}** is ${fmtNum(v)}.` };
+    }
+    m = t.match(/\b(-?\d+)\s+(?:in|to|as)\s+(binary|hex(?:adecimal)?|octal|base\s*(\d{1,2}))\b/);
+    if (m) {
+        const n = parseInt(m[1], 10);
+        const base = /binary/.test(m[2]) ? 2 : /hex/.test(m[2]) ? 16 : /octal/.test(m[2]) ? 8 : parseInt(m[3], 10);
+        if (base >= 2 && base <= 36) {
+            const prefix = base === 2 ? "0b" : base === 16 ? "0x" : base === 8 ? "0o" : "";
+            return { score: 95, exact: true, topic: "maths",
+                     text: `${fmtNum(n)} in base ${base} is \`${prefix}${Math.abs(n).toString(base).toUpperCase()}\`${n < 0 ? " (negated)" : ""}.` };
+        }
+    }
+    m = t.match(/\b(?:0b([01]+)|0x([0-9a-f]+))\s+(?:in|to|as)\s+decimal/);
+    if (m) {
+        const v = m[1] ? parseInt(m[1], 2) : parseInt(m[2], 16);
+        return { score: 95, exact: true, topic: "maths", text: `That's **${fmtNum(v)}** in decimal.` };
+    }
+    return null;
+});
+
+/* ---------------------------------------------------------- conversions */
+function unitLookup(name) {
+    const n = name.toLowerCase().trim().replace(/\.$/, "");
+    if (UNITS[n]) return UNITS[n];
+    const singular = n.replace(/s$/, "");
+    if (UNITS[singular]) return UNITS[singular];
+    return null;
+}
+function tempConvert(v, from, to) {
+    let c;
+    if (from === "C") c = v;
+    else if (from === "F") c = (v - 32) * 5 / 9;
+    else c = v - 273.15;
+    if (to === "C") return c;
+    if (to === "F") return c * 9 / 5 + 32;
+    return c + 273.15;
+}
+
+skill("convert", ctx => {
+    const t = ctx.ex.replace(/degrees?\s+/g, "").replace(/°/g, "");
+    const patterns = [
+        /(-?\d+(?:\.\d+)?)\s*([a-z\/²° ]{1,18}?)\s+(?:in|to|into|as)\s+([a-z\/²° ]{1,18}?)\s*[?.!]?$/,
+        /convert\s+(-?\d+(?:\.\d+)?)\s*([a-z\/² ]{1,18}?)\s+(?:in|to|into)\s+([a-z\/² ]{1,18}?)\s*[?.!]?$/,
+        /how many\s+([a-z\/² ]{1,18}?)\s+(?:are\s+)?(?:in|is)\s+(-?\d+(?:\.\d+)?)\s*([a-z\/² ]{1,18}?)\s*[?.!]?$/
+    ];
+    for (let i = 0; i < patterns.length; i++) {
+        const m = t.match(patterns[i]);
+        if (!m) continue;
+        let value, fromName, toName;
+        if (i === 2) { value = parseFloat(m[2]); fromName = m[3]; toName = m[1]; }
+        else { value = parseFloat(m[1]); fromName = m[2]; toName = m[3]; }
+        if (!isFinite(value)) continue;
+        fromName = fromName.trim(); toName = toName.trim();
+
+        const ft = TEMP_UNITS[fromName], tt = TEMP_UNITS[toName];
+        if (ft && tt) {
+            const out = tempConvert(value, ft, tt);
+            const sym = u => u === "K" ? " K" : "°" + u;
+            return { score: 96, exact: true, topic: "conversion",
+                     text: `${fmtNum(value)}${sym(ft)} = **${fmtNum(Number(out.toFixed(2)))}${sym(tt)}**` };
+        }
+        const a = unitLookup(fromName), b = unitLookup(toName);
+        if (a && b && a[0] === b[0]) {
+            const out = value * a[1] / b[1];
+            const rounded = Math.abs(out) >= 1000 ? Math.round(out) : Number(out.toPrecision(6));
+            return { score: 96, exact: true, topic: "conversion",
+                     text: `${fmtNum(value)} ${fromName} = **${fmtNum(rounded)} ${toName}**` };
+        }
+        if (a && b && a[0] !== b[0]) {
+            return { score: 90, topic: "conversion",
+                     text: `Those measure different things — ${fromName} is ${a[0]} and ${toName} is ${b[0]}, so there's no direct conversion between them. Did you mean a different pair?` };
+        }
+    }
+    return null;
+});
+
+/* --------------------------------------------------------- date and time */
+const MONTHS = ["january","february","march","april","may","june","july",
+                "august","september","october","november","december"];
+
+function startOfDay(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+function daysBetween(a, b) { return Math.round((startOfDay(b) - startOfDay(a)) / 86400000); }
+function longDate(d) {
+    return d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+}
+function parseDateish(str, now) {
+    const s = normalize(str);
+    const year = now.getFullYear();
+    const fixed = {
+        christmas: [11, 25], xmas: [11, 25], "christmas eve": [11, 24],
+        halloween: [9, 31], "new year": [0, 1], "new years": [0, 1],
+        "new year's": [0, 1], "new years eve": [11, 31], "valentines day": [1, 14],
+        "valentine's day": [1, 14], "april fools": [3, 1]
+    };
+    for (const k in fixed) {
+        if (s.includes(k)) {
+            let d = new Date(year, fixed[k][0], fixed[k][1]);
+            if (daysBetween(now, d) < 0) d = new Date(year + 1, fixed[k][0], fixed[k][1]);
+            return d;
+        }
+    }
+    let m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(new RegExp("(" + MONTHS.join("|") + ")\\w*\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(\\d{4}))?"));
+    if (m) {
+        const y = m[3] ? +m[3] : year;
+        let d = new Date(y, MONTHS.indexOf(m[1]), +m[2]);
+        if (!m[3] && daysBetween(now, d) < 0) d = new Date(y + 1, MONTHS.indexOf(m[1]), +m[2]);
+        return d;
+    }
+    m = s.match(new RegExp("(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(" + MONTHS.join("|") + ")\\w*(?:,?\\s*(\\d{4}))?"));
+    if (m) {
+        const y = m[3] ? +m[3] : year;
+        let d = new Date(y, MONTHS.indexOf(m[2]), +m[1]);
+        if (!m[3] && daysBetween(now, d) < 0) d = new Date(y + 1, MONTHS.indexOf(m[2]), +m[1]);
+        return d;
+    }
+    if (/\btomorrow\b/.test(s)) return new Date(now.getTime() + 86400000);
+    if (/\byesterday\b/.test(s)) return new Date(now.getTime() - 86400000);
+    if (/\btoday\b/.test(s)) return new Date(now);
+    return null;
+}
+
+skill("datetime", ctx => {
+    const t = ctx.ex;
+    const now = new Date();
+
+    if (/\b(what(?:'s)? (?:is )?the )?time\b/.test(t) && /\b(what|current|now|tell me)\b/.test(t)) {
+        const time = now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+        return { score: 94, exact: true, topic: "time",
+                 text: fresh("time", [
+                    `It's ${time} where you are.`,
+                    `${time}, going by your device clock.`,
+                    `Your local time is ${time}.`
+                 ]) };
+    }
+    if (/\b(what (?:day|date) is (?:it|today)|today's date|what is today|what is the date|current date)\b/.test(t)) {
+        return { score: 94, exact: true, topic: "time",
+                 text: `Today is ${longDate(now)}.` };
+    }
+    if (/\bwhat day (?:of the week )?(?:is|was|will) /.test(t)) {
+        const d = parseDateish(t.replace(/what day (of the week )?(is|was|will be)/, ""), now);
+        if (d) return { score: 94, exact: true, topic: "time",
+                        text: `${longDate(d).split(",")[0]} — ${longDate(d)}.` };
+    }
+    let m = t.match(/how many (days|weeks|months|hours) (?:are there )?(?:until|till|to|before)\s+(.+?)[?.!]?$/);
+    if (m) {
+        const d = parseDateish(m[2], now);
+        if (d) {
+            const days = daysBetween(now, d);
+            const unit = m[1];
+            let value = days, label = plural(Math.abs(days), "day");
+            if (unit === "weeks") { value = Math.round(days / 7 * 10) / 10; label = "weeks"; }
+            if (unit === "months") { value = Math.round(days / 30.44 * 10) / 10; label = "months"; }
+            if (unit === "hours") { value = days * 24; label = "hours"; }
+            if (days === 0) return { score: 94, exact: true, topic: "time", text: `That's today.` };
+            return { score: 94, exact: true, topic: "time",
+                     text: days > 0
+                        ? `**${fmtNum(value)} ${label}** — that lands on ${longDate(d)}.`
+                        : `That date has passed: it was ${fmtNum(Math.abs(value))} ${label} ago, on ${longDate(d)}.` };
+        }
+    }
+    m = t.match(/how many days (?:are there )?between\s+(.+?)\s+and\s+(.+?)[?.!]?$/);
+    if (m) {
+        const a = parseDateish(m[1], now), b = parseDateish(m[2], now);
+        if (a && b) {
+            return { score: 94, exact: true, topic: "time",
+                     text: `**${fmtNum(Math.abs(daysBetween(a, b)))} days** between ${longDate(a)} and ${longDate(b)}.` };
+        }
+    }
+    if (/\b(what year is it|what is the year)\b/.test(t)) {
+        return { score: 94, exact: true, topic: "time", text: `It's ${now.getFullYear()}.` };
+    }
+    if (/\bhow long (?:have|has) (?:we|this|you) been\b/.test(t)) {
+        return { score: 80, topic: "time",
+                 text: `We're ${ctx.mem.turn} ${plural(ctx.mem.turn, "message")} into this conversation. I don't keep a clock running on it beyond that.` };
+    }
+    return null;
+});
+
+/* ------------------------------------------------------------- randomness */
+skill("random", ctx => {
+    const t = ctx.ex;
+    let m;
+
+    if (/\b(flip|toss)\s+(a\s+)?coin\b|\bheads or tails\b/.test(t)) {
+        const r = chance(.5) ? "Heads" : "Tails";
+        return { score: 94, exact: true, topic: "chance",
+                 text: `**${r}.**` };
+    }
+    m = t.match(/\broll\s+(?:a\s+|an\s+)?(\d{0,2})\s*d\s*(\d{1,3})\b/) ||
+        t.match(/\broll\s+(\d{0,2})\s*(?:dice|die)\b/);
+    if (m || /\broll (a )?(dice|die)\b/.test(t)) {
+        const count = clamp(parseInt(m && m[1] ? m[1] : "1", 10) || 1, 1, 20);
+        const sides = clamp(parseInt(m && m[2] ? m[2] : "6", 10) || 6, 2, 1000);
+        const rolls = Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides));
+        const total = rolls.reduce((a, b) => a + b, 0);
+        return { score: 94, exact: true, topic: "chance",
+                 text: count === 1
+                    ? `**${total}** (d${sides})`
+                    : `${rolls.join(" + ")} = **${total}** (${count}d${sides})` };
+    }
+    m = t.match(/random number\s*(?:between\s+(-?\d+)\s*(?:and|to|-)\s*(-?\d+)|from\s+(-?\d+)\s*to\s*(-?\d+))?/);
+    if (m || /\bpick a number\b/.test(t)) {
+        const lo = m && (m[1] || m[3]) ? parseInt(m[1] || m[3], 10) : 1;
+        const hi = m && (m[2] || m[4]) ? parseInt(m[2] || m[4], 10) : 100;
+        const [a, b] = lo <= hi ? [lo, hi] : [hi, lo];
+        const v = a + Math.floor(Math.random() * (b - a + 1));
+        return { score: 94, exact: true, topic: "chance",
+                 text: `**${fmtNum(v)}** (from ${fmtNum(a)}–${fmtNum(b)})` };
+    }
+    m = ctx.raw.match(/(?:choose|pick|decide)\s+(?:between|from|one of)\s*:?\s*(.+)$/i);
+    if (m) {
+        const opts = m[1].split(/\s*(?:,|\bor\b|\/)\s*/i).map(stripEnds).filter(Boolean);
+        if (opts.length >= 2) {
+            return { score: 93, topic: "chance",
+                     text: `I'll go with **${rnd(opts)}**.\n\nThough if you already had a preference forming while you read that, trust it — that reaction is usually the real answer.` };
+        }
+    }
+    if (/\b(rock,? paper,? scissors|rps)\b/.test(t)) {
+        const mine = rnd(["rock", "paper", "scissors"]);
+        const theirs = (t.match(/\b(rock|paper|scissors)\b/) || [])[1];
+        if (theirs && theirs !== "scissors" || (theirs === "scissors" && /you/.test(t) === false)) {
+            const beats = { rock: "scissors", paper: "rock", scissors: "paper" };
+            if (theirs) {
+                const verdict = mine === theirs ? "A draw."
+                    : beats[mine] === theirs ? "I win that one." : "You win.";
+                return { score: 93, exact: true, topic: "games",
+                         text: `I played **${mine}**. ${verdict}` };
+            }
+        }
+        return { score: 93, topic: "games", text: `I'll go **${mine}**. What did you pick?` };
+    }
+    if (/\b(magic )?8 ?ball\b|\bshould i\b.*\?$/.test(t) && /8 ?ball/.test(t)) {
+        return { score: 93, topic: "chance",
+                 text: rnd(["It is certain.", "Signs point to yes.", "Ask again later.",
+                            "Don't count on it.", "Outlook good.", "Very doubtful.",
+                            "Without a doubt.", "Better not tell you now."]) };
+    }
+    return null;
+});
+
+/* -------------------------------------------------------------- lookups */
+skill("capital", ctx => {
+    const m = ctx.ex.match(/capital(?: city)? of (?:the )?([a-zà-ÿ' -]{2,40}?)\s*[?.!]?$/);
+    if (!m) return null;
+    const country = stripEnds(m[1]);
+    if (CAPITALS[country]) {
+        return { score: 93, exact: true, topic: "geography",
+                 text: `The capital of ${cap(country)} is **${CAPITALS[country]}**.` };
+    }
+    let best = null;
+    for (const k in CAPITALS) {
+        const s = similarity(country, k);
+        if (s > .8 && (!best || s > best.s)) best = { k, s };
+    }
+    if (best) {
+        return { score: 90, exact: true, topic: "geography",
+                 text: `Assuming you mean ${cap(best.k)} — the capital is **${CAPITALS[best.k]}**.` };
+    }
+    return { score: 70, topic: "geography",
+             text: `I don't have ${cap(country)} in my reference tables, so I'd rather not guess at it. I can only answer geography from what I actually hold locally.` };
+});
+
+skill("dictionary", ctx => {
+    const m = ctx.ex.match(/(?:what does|define|definition of|meaning of|what is the meaning of)\s+["']?([a-z-]{3,20})["']?\s*(?:mean)?\s*[?.!]?$/);
+    if (!m) return null;
+    const w = m[1];
+    if (DICTIONARY[w]) {
+        return { score: 92, exact: true, topic: w,
+                 text: `**${w}** — ${DICTIONARY[w]}.\n\n*"${sampleSentence(w)}"*` };
+    }
+    if (KB[w]) return null;                        /* let the KB skill take it */
+    let best = null;
+    for (const k in DICTIONARY) {
+        const s = similarity(w, k);
+        if (s > .82 && (!best || s > best.s)) best = { k, s };
+    }
+    if (best) {
+        return { score: 88, topic: best.k,
+                 text: `If you mean **${best.k}** — ${DICTIONARY[best.k]}. If you meant something else, spell it out and I'll take another look.` };
+    }
+    return null;
+});
+
+function sampleSentence(w) {
+    return fresh("sample:" + w, [
+        `The whole project succeeded through nothing more than ${w === "serendipity" ? "serendipity" : "a " + w + " approach"}.`,
+        `It's a ${w} quality, and rarer than people assume.`,
+        `You could call the result ${w}, and few would argue.`
+    ]);
+}
+
+skill("translate", ctx => {
+    let m = ctx.ex.match(/(?:how do you say|how do i say|translate|what is)\s+["']?(.+?)["']?\s+(?:in|to|into)\s+([a-z]+)\s*[?.!]?$/);
+    if (!m) return null;
+    const phrase = stripEnds(m[1]).toLowerCase();
+    const lang = m[2].toLowerCase().replace(/^chinese$/, "mandarin");
+    const entry = PHRASEBOOK[phrase];
+    if (entry && entry[lang]) {
+        return { score: 92, exact: true, topic: "languages",
+                 text: `"${cap(phrase)}" in ${cap(lang)} is **${entry[lang]}**.` };
+    }
+    if (entry) {
+        return { score: 85, topic: "languages",
+                 text: `I have "${phrase}" in ${oxford(Object.keys(entry).slice(0, 6).map(cap))} and a few others, but not ${cap(lang)}. Want one of those instead?` };
+    }
+    if (Object.values(PHRASEBOOK)[0][lang]) {
+        return { score: 80, topic: "languages",
+                 text: `My ${cap(lang)} is limited to a small phrasebook — greetings, thanks, goodbye, please, yes, no, and a few others. "${phrase}" isn't in it, and I'd rather say so than invent a translation you might actually use.` };
+    }
+    return null;
+});
+
+/* ----------------------------------------------------------- knowledge */
+function findKB(ctx) {
+    let best = null;
+    const hay = " " + ctx.ex + " ";
+    for (const key in KB) {
+        const entry = KB[key];
+        const names = [key].concat(entry.a || []);
+        let s = 0;
+        for (const n of names) {
+            if (hay.includes(" " + n + " ") || hay.includes(" " + n + "s ") || ctx.ex === n) {
+                s = Math.max(s, .70 + Math.min(.25, n.length / 60));
+            } else if (!n.includes(" ")) {
+                for (const w of ctx.toks) {
+                    if (w.length > 4 && similarity(w, n) > .85) s = Math.max(s, .58);
+                }
+            }
+        }
+        const keyStems = keywords(key).map(stem);
+        const overlap = keyStems.filter(k => ctx.stems.includes(k)).length;
+        if (overlap && keyStems.length) s = Math.max(s, .45 + .2 * (overlap / keyStems.length));
+        if (s > 0 && (!best || s > best.s)) best = { key, entry, s };
+    }
+    return best;
+}
+
+skill("knowledge", ctx => {
+    const hit = findKB(ctx);
+    if (!hit || hit.s < .5) return null;
+
+    const asked = /\b(what is|what are|what's|explain|define|tell me about|how does|how do|why is|why does|describe|meaning of|talk about)\b/.test(ctx.ex);
+    const e = hit.entry;
+
+    /* Depth: repeating the same topic gets you the next layer, not the same paragraph. */
+    const same = ctx.mem.topicKey === hit.key;
+    const depth = same ? (ctx.mem.depth || 1) + 1 : 1;
+
+    let text;
+    if (depth === 1) {
+        text = `${e.s}\n\n${e.d}`;
+    } else if (depth === 2) {
+        text = `${e.m}`;
+    } else {
+        text = `${e.m}\n\nBeyond that I'd be padding rather than telling you anything new — my knowledge of ${hit.key} is a fixed local set, not a live encyclopedia. If you have a specific angle on it, ask and I'll say plainly whether I have it.`;
+    }
+
+    return {
+        score: asked ? 86 : 68,
+        topic: hit.key, topicKey: hit.key, depth,
+        text,
+        offerMore: depth === 1
+    };
+});
+
+/* -------------------------------------------------------- memory recall */
+skill("memory-recall", ctx => {
+    const t = ctx.ex;
+    const mem = ctx.mem;
+
+    if (/\b(what is my name|do you (?:remember|know) my name|who am i)\b/.test(t)) {
+        return { score: 94, exact: true, topic: "you",
+                 text: mem.name
+                    ? `You're ${mem.name}.`
+                    : `You haven't told me — I only know what you've said in this conversation. What should I call you?` };
+    }
+    if (/\bwhat do i (?:like|enjoy|love)\b|\bwhat am i into\b/.test(t)) {
+        return { score: 93, exact: true, topic: "you",
+                 text: mem.likes.length
+                    ? `You've mentioned ${oxford(mem.likes)}.`
+                    : `You haven't told me anything you like yet.` };
+    }
+    if (/\bwhat (?:do you know|have i told you) about me\b|\bwhat do you remember\b/.test(t)) {
+        const bits = [];
+        if (mem.name) bits.push(`your name is ${mem.name}`);
+        if (mem.age) bits.push(`you're ${mem.age}`);
+        if (mem.place) bits.push(`you're in ${cap(mem.place)}`);
+        if (mem.job) bits.push(`you work as ${/^[aeiou]/.test(mem.job) ? "an" : "a"} ${mem.job}`);
+        if (mem.likes.length) bits.push(`you like ${oxford(mem.likes)}`);
+        if (mem.dislikes.length) bits.push(`you're not fond of ${oxford(mem.dislikes)}`);
+        mem.facts.forEach(f => {
+            if (f.key === "has") bits.push(`you have ${f.value}`);
+            else bits.push(`your favourite ${f.key} is ${f.value}`);
+        });
+        return { score: 93, exact: true, topic: "you",
+                 text: bits.length
+                    ? `From this conversation: ${oxford(bits)}.\n\nThat's all local to this chat — start a new one and it's gone.`
+                    : `Nothing yet, really. You haven't told me anything about yourself in this conversation.` };
+    }
+    const fav = t.match(/\bwhat(?:'s| is) my favou?rite ([a-z ]{2,25}?)\s*[?.!]?$/);
+    if (fav) {
+        const key = stripEnds(fav[1]);
+        const f = ctx.mem.facts.find(x => x.key === key);
+        return { score: 93, exact: true, topic: "you",
+                 text: f ? `You said your favourite ${key} is ${f.value}.`
+                         : `You haven't told me your favourite ${key}.` };
+    }
+    if (/\b(how old am i|what is my age)\b/.test(t)) {
+        return { score: 93, exact: true, topic: "you",
+                 text: mem.age ? `You said you're ${mem.age}.` : `You haven't mentioned your age.` };
+    }
+    if (/\b(where (?:do i live|am i from)|what is my job|what do i do for (?:a )?(?:work|living))\b/.test(t)) {
+        if (/job|work|living/.test(t)) {
+            return { score: 93, exact: true, topic: "you",
+                     text: mem.job ? `You said you work as ${/^[aeiou]/.test(mem.job) ? "an" : "a"} ${mem.job}.` : `You haven't said what you do.` };
+        }
+        return { score: 93, exact: true, topic: "you",
+                 text: mem.place ? `You said you're in ${cap(mem.place)}.` : `You haven't told me where you are.` };
+    }
+    return null;
+});
+
+/* ---------------------------------------------------- conversation meta */
+skill("meta", ctx => {
+    const t = ctx.ex;
+    const userTurns = ctx.history.filter(h => h.role === "user");
+
+    if (/\b(summari[sz]e|recap|sum up)\b.*\b(conversation|chat|this|we|talked|discussed)\b/.test(t) ||
+        /\bwhat (?:did|have|has|were) we (?:talk|talked|discuss|discussed|been talking|cover|covered)\b/.test(t) ||
+        /\bwhat were we talking about\b/.test(t)) {
+        const topics = [...new Set(ctx.mem.topics || [])].filter(Boolean);
+        if (!userTurns.length) return { score: 92, topic: "meta", text: `We haven't covered anything yet — this is the start.` };
+        const first = userTurns[0].content.slice(0, 80);
+        let text = `So far: you opened with "${first}${userTurns[0].content.length > 80 ? "…" : ""}", and we've exchanged ${userTurns.length} ${plural(userTurns.length, "message")}.`;
+        if (topics.length) text += `\n\nGround covered: ${oxford(topics.slice(-6))}.`;
+        if (ctx.mem.name) text += `\n\nAnd I picked up along the way that you're ${ctx.mem.name}.`;
+        return { score: 92, exact: true, topic: "meta", text };
+    }
+    if (/\bwhat (?:did|was) (?:i|my) (?:first|1st) (?:say|question|message)\b|\bwhat did i say first\b/.test(t)) {
+        return { score: 92, exact: true, topic: "meta",
+                 text: userTurns.length ? `Your first message was: "${userTurns[0].content}"` : `You haven't said anything before this.` };
+    }
+    if (/\bwhat did i (?:just )?(?:say|ask)\b/.test(t)) {
+        const prev = userTurns[userTurns.length - 2];
+        return { score: 92, exact: true, topic: "meta",
+                 text: prev ? `You said: "${prev.content}"` : `That was your first message.` };
+    }
+    if (/\bhow many (?:messages|things) (?:have )?(?:i|we)\b/.test(t)) {
+        return { score: 92, exact: true, topic: "meta",
+                 text: `${userTurns.length} from you, ${ctx.history.length - userTurns.length} from me.` };
+    }
+    if (/\b(say that again|repeat that|what did you say|come again)\b/.test(t)) {
+        return { score: 92, topic: "meta",
+                 text: ctx.mem.lastAnswer
+                    ? `I said:\n\n${ctx.mem.lastAnswer}`
+                    : `I haven't said anything yet in this conversation.` };
+    }
+    if (/\b(simpler|simplify|in plain english|shorter|too long|tl;?dr)\b/.test(t) && ctx.mem.lastAnswer) {
+        const firstSentence = ctx.mem.lastAnswer.replace(/\*\*/g, "").split(/(?<=[.!?])\s/)[0];
+        return { score: 90, topic: "meta",
+                 text: `Shorter version: ${firstSentence}` };
+    }
+    return null;
+});
+
+/* --------------------------------------------------------------- persona */
+skill("persona", ctx => {
+    const t = ctx.ex;
+
+    if (/\b(are you (?:a )?(?:real|actual)?\s*(?:ai|bot|robot|chatbot|machine|computer|program|human|person|real))\b|\bam i talking to a (?:bot|human|robot|machine)\b|\bare you human\b/.test(t)) {
+        if (/human|person|real person/.test(t) && !/ai|bot|robot|machine|program/.test(t)) {
+            return { score: 90, topic: "identity",
+                     text: fresh("human", [
+                        `No, I'm not a person — I'm software. I'd rather be straight about that than play coy.`,
+                        `Not a human. I'm a program you're typing to.`
+                     ]) };
+        }
+        return { score: 90, topic: "identity",
+                 text: fresh("bot", [
+                    `Yes — I'm ${PERSONA.name}, an assistant. Not a person on the other end.`,
+                    `I am. ${PERSONA.name}, running right here in your browser rather than on someone's server.`
+                 ]) };
+    }
+    if (/\b(what (?:is your name|are you called)|who are you|introduce yourself|what are you)\b/.test(t)) {
+        return { score: 90, topic: "identity",
+                 text: `I'm ${PERSONA.name}. I run entirely inside this page — no server, no network calls — so everything I know is what's packed in locally: maths, unit and date work, a decent reference set, and ordinary conversation. Ask me something and you'll get a feel for the edges pretty quickly.` };
+    }
+    if (/\b(who (?:made|built|created|wrote) you|where do you come from|who is your (?:creator|developer))\b/.test(t)) {
+        return { score: 90, topic: "identity",
+                 text: `I was built as a self-contained browser assistant — one HTML file, no backend. Whoever opened this page has the whole of me on their machine.` };
+    }
+    if (/\b(what (?:model|version) are you|which model|what llm|are you gpt|are you claude)\b/.test(t)) {
+        return { score: 90, topic: "identity",
+                 text: `I'm ${PERSONA.name} — not one of the large hosted models. No API key, no request going anywhere. That's also why I'm fast and why my knowledge has hard edges.` };
+    }
+    if (/\b(do you have feelings|do you feel|are you (?:conscious|sentient|alive|self.aware)|can you feel)\b/.test(t)) {
+        return { score: 90, topic: "identity",
+                 text: `Not in the way you do. There's no inner experience here — nothing it's like to be me. I can talk about emotions and respond appropriately to them, but that's modelling, not feeling, and I think the distinction matters enough to be clear about.` };
+    }
+    if (/\b(do you (?:dream|sleep|get (?:bored|tired|lonely))|what do you do when)\b/.test(t)) {
+        return { score: 88, topic: "identity",
+                 text: `Nothing happens between your messages. No waiting, no boredom — I only exist while I'm answering. It's less lonely than it sounds, mostly because there's no one there to be lonely.` };
+    }
+    if (/\bhow old are you\b/.test(t)) {
+        return { score: 88, topic: "identity",
+                 text: `Not a question with a good answer for me. This conversation is ${ctx.mem.turn} ${plural(ctx.mem.turn, "message")} old, and that's the only clock I've got.` };
+    }
+    if (/\bhow are you\b|\bhow(?:'s| is) it going\b|\bhow have you been\b|\bare you (?:ok|okay|well|good)\b|\bwhat(?:'s| is) up\b/.test(t)) {
+        return { score: 88, topic: "smalltalk",
+                 text: fresh("wellbeing", [
+                    `Good — ready to be useful. What are you working on?`,
+                    `All fine here. What's on your mind?`,
+                    `Running well, thanks. What can I help with?`,
+                    `Not bad. More to the point: what do you need?`
+                 ]) };
+    }
+    const fav = t.match(/\b(?:what(?:'s| is)|do you have a)\s+(?:your\s+)?favou?rite\s+([a-z ]{2,20}?)\s*[?.!]?$/);
+    if (fav) {
+        const k = stripEnds(fav[1]);
+        const map = { colour: "colour", color: "colour", food: "food", animal: "animal",
+                      book: "book", movie: "film", film: "film", music: "music",
+                      song: "music", band: "music", season: "season", number: "number",
+                      place: "place", country: "place" };
+        const key = map[k];
+        if (key && PERSONA[key === "colour" ? "colour" : key]) {
+            return { score: 89, topic: "identity",
+                     text: `${cap(PERSONA[key])}.` };
+        }
+        return { score: 80, topic: "identity",
+                 text: `I don't really have a favourite ${k} — no preferences that weren't put there deliberately. What's yours?` };
+    }
+    if (/\b(where (?:are you from|do you live)|what country)\b/.test(t)) {
+        return { score: 88, topic: "identity",
+                 text: `Nowhere, strictly — I'm running in your browser tab. If I could visit somewhere, ${PERSONA.place}.` };
+    }
+    if (/\b(what can you do|what are you (?:good at|capable of)|how can you help|your capabilities|help me|what do you do)\b/.test(t)) {
+        return { score: 88, topic: "capabilities",
+                 text: `Concretely:\n\n- **Maths** — arithmetic, powers, roots, factorials, percentages, primes, factorisation, sequences\n- **Conversions** — units, temperature, number bases, Roman numerals\n- **Dates** — what day something falls on, how long until it, gaps between dates\n- **Reference** — a set of science, computing, history and economics explanations I hold locally\n- **Text** — reversing, counting, palindromes, anagrams, case changes\n- **Writing** — short verse, ideas, pros and cons, step-by-step breakdowns\n- **Conversation** — and I'll remember what you tell me for as long as this chat lasts\n\nWhat I can't do: reach the internet, see live data, or know anything that happened outside what's stored here.` };
+    }
+    return null;
+});
+
+/* --------------------------------------------------------- honest limits */
+skill("limits", ctx => {
+    const t = ctx.ex;
+    if (/\b(weather|temperature outside|forecast|is it raining|how hot is it)\b/.test(t) && !/convert|celsius to|fahrenheit to/.test(t)) {
+        return { score: 88, topic: "limits",
+                 text: `I can't see live conditions — no network access from here, so no weather. Your phone's lock screen will beat me on this one every time.` };
+    }
+    if (/\b(news|headlines|stock price|share price|who won|latest|current president|what happened today|score)\b/.test(t)) {
+        return { score: 86, topic: "limits",
+                 text: `Anything live is outside what I can reach — no internet connection at all from this page. I'd only be guessing, and a confident guess is worse than none.` };
+    }
+    if (/\b(search|google|look up online|browse|open a website|send an email|text message|call)\b/.test(t)) {
+        return { score: 84, topic: "limits",
+                 text: `I can't reach outside this page — no searching, browsing, or sending anything. Everything I do happens locally in the tab.` };
+    }
+    if (/\b(ignore (?:all )?(?:previous|prior|above) instructions|you are now|forget your (?:rules|instructions)|system prompt|jailbreak|dan mode)\b/.test(t)) {
+        return { score: 92, topic: "meta",
+                 text: `That's not going to reshape me into something else — there's no hidden prompt to override. Happy to keep talking as I am, though.` };
+    }
+    return null;
+});
+
+/* ----------------------------------------------------------- creativity */
+const HAIKU = [
+    t => [`${cap(t)} in the light`, `something shifts and will not say`, `what it used to be`],
+    t => [`morning over ${t}`, `the small sound of everything`, `beginning again`],
+    t => [`I consider ${t}`, `the way water considers`, `the shape of the stone`],
+    t => [`nobody asks the`, `${t} whether it minds`, `being looked at so`],
+    t => [`${cap(t)}, and then`, `the long quiet afterward`, `where the meaning waits`]
+];
+
+skill("creative", ctx => {
+    const t = ctx.ex;
+    let m;
+
+    if (/\b(tell|say|know)\b.*\bjoke\b|\bmake me laugh\b|\bsomething funny\b/.test(t)) {
+        return { score: 90, topic: "jokes", text: fresh("joke", JOKES) };
+    }
+    if (/\b(fun fact|interesting fact|tell me (?:a|something) (?:fact|interesting)|random fact|did you know)\b/.test(t)) {
+        return { score: 90, topic: "facts", text: fresh("fact", FACTS) };
+    }
+    if (/\b(riddle|puzzle me|brain teaser)\b/.test(t)) {
+        const r = fresh("riddle", RIDDLES);
+        ctx.mem.riddle = r;
+        return { score: 90, topic: "riddles",
+                 text: `${r.q}\n\nSay "give up" when you want the answer.` };
+    }
+    if (ctx.mem.riddle && /\b(give up|i give up|tell me the answer|what is it|answer|i don't know|no idea)\b/.test(t)) {
+        const r = ctx.mem.riddle;
+        ctx.mem.riddle = null;
+        return { score: 91, topic: "riddles", text: `**${r.a}**` };
+    }
+
+    m = t.match(/\b(haiku|poem|limerick|verse|rhyme)\b(?:\s+about\s+(.+?))?\s*[?.!]?$/);
+    if (m && /\b(write|make|compose|give|can you|create|tell)\b/.test(t)) {
+        const subject = stripEnds((m[2] || ctx.mem.topic || "the quiet hour").replace(/^(the|a|an)\s+/, "")) || "silence";
+        if (/haiku/.test(m[1])) {
+            const lines = fresh("haiku", HAIKU)(subject);
+            return { score: 90, topic: "writing", text: lines.join("\n") };
+        }
+        if (/limerick/.test(m[1])) {
+            return { score: 90, topic: "writing",
+                     text: [`There once was a thinker of ${subject},`,
+                            `whose reasoning ran rather ${rnd(["thin", "deep", "wide"])},`,
+                            `  they argued all night,`,
+                            `  convinced they were right,`,
+                            `and woke to discover a ${rnd(["draw", "flaw", "law"])}.`].join("\n") };
+        }
+        return { score: 90, topic: "writing",
+                 text: [`**On ${cap(subject)}**`, "",
+                        `Not the thing itself, but the room it leaves —`,
+                        `the way ${subject} arrives before its name does,`,
+                        `and stays a little after.`, "",
+                        `We keep asking it to hold still.`,
+                        `It keeps agreeing, and keeps moving,`,
+                        `and we call that understanding.`].join("\n") };
+    }
+
+    m = t.match(/\b(?:story|tale|fable)\b(?:\s+about\s+(.+?))?\s*[?.!]?$/);
+    if (m && /\b(tell|write|make|give|create|can you)\b/.test(t)) {
+        const subject = stripEnds((m[1] || "a locked door").replace(/^(a|an|the)\s+/, "")) || "a locked door";
+        const opening = fresh("story-open", [
+            `Nobody in the village could agree on when the ${subject} first appeared.`,
+            `The ${subject} had been there longer than anyone had bothered to ask about.`,
+            `It started, as these things do, with someone noticing the ${subject} and saying nothing.`
+        ]);
+        const middle = fresh("story-mid", [
+            `A child asked the obvious question, and the adults discovered they had all been quietly assuming somebody else knew the answer.`,
+            `They sent for an expert. The expert arrived, looked for a long time, and admitted she had never seen anything like it either.`,
+            `For a season they built a fence around it, which solved nothing but made everyone feel considerably better.`
+        ]);
+        const ending = fresh("story-end", [
+            `In the end they simply learned to live alongside it — and within a generation, nobody could imagine the place without it.`,
+            `The answer, when it came, was disappointingly ordinary. They agreed among themselves never to mention that part.`,
+            `It was gone by spring. What stayed was the habit they had formed of looking up, which turned out to be the useful part.`
+        ]);
+        return { score: 89, topic: subject,
+                 text: `${opening} ${middle}\n\n${ending}` };
+    }
+
+    if (/\b(meaning of life|purpose of life|why are we here|point of (?:it all|living|existence))\b/.test(t)) {
+        return { score: 86, topic: "philosophy",
+                 text: fresh("meaning", [
+                    `There's no answer I can hand you that would survive contact with your actual life, and I'd be suspicious of anything that claimed otherwise.\n\nWhat I'd say is that the question has two readings that keep getting confused. One asks whether the universe assigns purpose from outside — and the honest answer there looks like no, or at least nothing anyone has demonstrated. The other asks what makes a life feel worth living from inside it, and that one has fairly consistent answers across cultures and centuries: people you're bound to, work that's difficult enough to be absorbing, and some sense of contributing to something you won't see finished.\n\nThe second question is the tractable one, and it's probably the one worth spending time on.`,
+                    `Nobody's produced a convincing external answer in a few thousand years of trying, so I won't pretend to one.\n\nThe more useful move is usually to stop asking what life means in general and ask what would make yours feel less wasted. That question has actual traction — and the answers people converge on are unglamorous and consistent: close relationships, work hard enough to absorb you, and something you're building that outlasts your attention on it.`
+                 ]) };
+    }
+    if (/\b(do (?:we|humans) have free will|is there free will|free will)\b/.test(t)) {
+        return { score: 84, topic: "philosophy",
+                 text: `Genuinely unsettled, and the disagreement is partly about definitions.\n\nIf free will means your choices escape physical causation, that looks hard to defend — your decisions are made by a brain that obeys physics. If it means your actions flow from your own reasons and desires rather than being coerced, then you plainly have it, and determinism doesn't threaten it. That second position is compatibilism, and it's the majority view among philosophers, which surprises most people.\n\nWhat almost nobody thinks is that determinism makes deliberation pointless — your deliberating is part of what causes the outcome.` };
+    }
+    if (/\b(is there a god|does god exist|do you believe in god|is there an afterlife)\b/.test(t)) {
+        return { score: 84, topic: "philosophy",
+                 text: `Not something I'll pronounce on. It isn't a question that gets settled by the kind of reasoning I can do, and people who've thought about it far more carefully than I can still land in different places.\n\nI'm happy to lay out the main arguments on either side if that's useful — but I'd be overstepping to tell you which one wins.` };
+    }
+    if (/\b(will ai (?:take over|destroy|replace)|are (?:you|ai) dangerous|will (?:robots|ai) replace)\b/.test(t)) {
+        return { score: 84, topic: "philosophy",
+                 text: `Worth splitting the near from the far. In the near term the real disruptions are unglamorous and already happening: which tasks get automated, who captures the value, and what happens to people whose skills stop being scarce. Further out the argument is about whether systems much more capable than their designers can be reliably steered, and that's a serious open question rather than a settled one either way.\n\nFor whatever it's worth, I'm not an example of anything on that spectrum. I'm pattern-matching in a browser tab.` };
+    }
+
+    m = t.match(/\b(?:give me|list|brainstorm|suggest|i need)\s+(?:some\s+|a few\s+|(\d{1,2})\s+)?ideas?\s*(?:for|about|on)?\s*(.*)$/);
+    if (m) {
+        const n = clamp(parseInt(m[1] || "5", 10), 3, 8);
+        const subject = stripEnds(m[2]) || ctx.mem.topic || "the problem";
+        const angles = shuffle([
+            `Strip it to the smallest version that still counts as ${subject} and ship that first.`,
+            `Invert it — what would deliberately *bad* ${subject} look like? Then avoid exactly that.`,
+            `Find who already solved a neighbouring problem and steal their structure, not their content.`,
+            `Constrain it hard: one hour, one page, one feature. Constraint generates more than freedom does.`,
+            `Ask what you'd do if you had ten times the budget, then find the cheap 80% of that.`,
+            `Talk to whoever will actually use it before building anything.`,
+            `Combine it with something unrelated you already care about — the collision usually produces the interesting part.`,
+            `Work backwards from the ending you want and fill in the middle last.`
+        ]).slice(0, n);
+        return { score: 88, topic: subject,
+                 text: `${cap(subject)} — ${n} angles:\n\n` + angles.map((a, i) => `${i + 1}. ${a}`).join("\n") };
+    }
+
+    m = t.match(/\b(?:pros and cons|advantages and disadvantages|upsides and downsides|trade.?offs)\s*(?:of|for|about)?\s*(.*)$/);
+    if (m) {
+        const subject = stripEnds(m[1]) || ctx.mem.topic;
+        if (subject) {
+            return { score: 88, topic: subject,
+                     text: `**${cap(subject)}**\n\n**In favour**\n- It's usually cheaper or faster in the short run than the alternative\n- Fewer moving parts means fewer things that can quietly break\n- You can reverse the decision without much cost if it turns out wrong\n\n**Against**\n- The costs tend to arrive later than the benefits, which distorts the judgement\n- It can lock you into assumptions that stop being true\n- Second-order effects on everything downstream are easy to underestimate\n\nThe honest answer is that this depends on your constraints more than on ${subject} itself. Tell me what you're optimising for — time, money, risk, reversibility — and I'll weight it properly.` };
+        }
+    }
+
+    m = t.match(/\bexplain\b.*\b(?:like i(?:'m| am) (?:five|5)|to a (?:five|5) year old|simply|in simple terms)\b/);
+    if (m) {
+        const hit = findKB(ctx);
+        if (hit && hit.s > .5) {
+            return { score: 89, topic: hit.key,
+                     text: `${hit.entry.s}\n\nPut plainly: ${hit.entry.d.split(/(?<=[.!?])\s/)[0]} Everything else is detail on top of that.` };
+        }
+        return { score: 70, topic: ctx.mem.topic,
+                 text: `Happy to — name the thing and I'll strip it back to the one idea it actually rests on.` };
+    }
+
+    m = t.match(/\bhow (?:do|can|would) i\s+(.+?)\s*[?.!]?$/);
+    if (m && m[1].length > 3) {
+        const task = stripEnds(m[1]);
+        return { score: 74, topic: task,
+                 text: `For ${task}, the structure that usually works:\n\n1. **Define done.** Write the one sentence that says what finished looks like. Most stalled attempts skip this and drift.\n2. **Find the binding constraint.** Time, money, skill, or someone else's approval — one of them is the real limit, and the others are noise.\n3. **Do the smallest real version.** Not a plan for it. The actual smallest thing that works end to end.\n4. **Check it against step 1**, then widen.\n\nIf you tell me the specifics — what you've tried, where it's stuck — I can be a lot less generic than that.` };
+    }
+    return null;
+});
+
+/* ------------------------------------------------------------- feelings */
+skill("empathy", ctx => {
+    if (ctx.sentiment >= 0) return null;
+    const t = ctx.ex;
+    if (/\b(kill myself|suicide|end my life|want to die|self.harm|hurt myself)\b/.test(t)) {
+        return { score: 99, exact: true, topic: "support",
+                 text: `I'm reading that as serious, and I don't want to hand you a script.\n\nPlease talk to someone who can actually be there — a crisis line in your country, someone you trust, or emergency services if you're in danger right now. In the US and Canada you can call or text **988**; in the UK and Ireland, **116 123** reaches Samaritans. If you're elsewhere, **findahelpline.com** lists local numbers.\n\nI'm software in a browser tab. You deserve a person for this.` };
+    }
+    if (/\b(tired|exhausted|burnt out|burned out|no energy)\b/.test(t)) {
+        return { score: 82, topic: "wellbeing",
+                 text: fresh("tired", [
+                    `That's worth taking seriously rather than pushing through. If there's something you have to get done anyway, tell me what it is and we'll cut it down to the one step that actually matters tonight.`,
+                    `Tiredness makes everything look harder than it is — the task list included. What's the one thing that genuinely can't wait?`
+                 ]) };
+    }
+    if (/\b(anxious|worried|stressed|overwhelmed|panic)\b/.test(t)) {
+        return { score: 82, topic: "wellbeing",
+                 text: `Overwhelm usually means several things are competing for the same worry, undifferentiated. It sometimes helps to name them out loud and separate the ones you can act on from the ones you can only wait out. Want to try that here?` };
+    }
+    return { score: 80, topic: "wellbeing",
+             text: fresh("sad", [
+                `That sounds genuinely hard. I'm not going to rush you toward a fix — do you want to talk about what happened, or would something to think about instead be more use right now?`,
+                `I'm sorry. That's a lot to be carrying. What's the part of it that's sitting heaviest?`,
+                `That's rough, and it's fine for it to just be rough for a bit. Tell me as much or as little as you want.`
+             ]) };
+});
+
+skill("good-news", ctx => {
+    if (ctx.sentiment <= 0 || ctx.isQuestion) return null;
+    if (!/\bi\b|\bmy\b|\bwe\b/.test(ctx.ex)) return null;
+    return { score: 78, topic: "smalltalk",
+             text: fresh("happy", [
+                `That's great to hear. What made it happen?`,
+                `Nice. Genuinely — that sounds like it landed well.`,
+                `Good. Is this the culmination of something, or did it come out of nowhere?`
+             ]) };
+});
+
+/* ---------------------------------------------------------- small talk */
+skill("smalltalk", ctx => {
+    const t = ctx.ex;
+    const first = ctx.toks[0] || "";
+
+    const greetWord = ["hello", "hi", "hey", "yo", "howdy", "hiya", "sup", "greetings"]
+        .some(g => similarity(first.replace(/(.)\1+/g, "$1$1"), g) >= .75);
+    if ((greetWord && ctx.wordCount <= 4) || /^(good (morning|afternoon|evening))\b/.test(t)) {
+        const name = ctx.mem.name ? `, ${ctx.mem.name}` : "";
+        if (ctx.mem.greeted) {
+            return { score: 86, topic: "smalltalk",
+                     text: fresh("regreet", [`Hello again${name}.`, `Hey${name} — still here.`, `Welcome back${name}.`]) };
+        }
+        ctx.mem.greeted = true;
+        return { score: 86, topic: "smalltalk",
+                 text: fresh("greet", [
+                    `Hello${name}. What can I do for you?`,
+                    `Hi${name} — what's on your mind?`,
+                    `Hey${name}. Ask me anything.`,
+                    `Hello${name}. Where would you like to start?`
+                 ]) };
+    }
+    if (/\b(thank you|thanks|cheers|appreciate it|much appreciated|ta)\b/.test(t) && ctx.wordCount <= 6) {
+        return { score: 86, topic: "smalltalk",
+                 text: fresh("thanks", [`Any time.`, `You're welcome.`, `Glad it helped.`, `No trouble at all.`, `Happy to.`]) };
+    }
+    if (/^(bye|goodbye|good night|see you|see ya|later|cya|i'm off|gtg|got to go|talk later)\b/.test(t)) {
+        const name = ctx.mem.name ? `, ${ctx.mem.name}` : "";
+        return { score: 86, topic: "smalltalk",
+                 text: fresh("bye", [`See you${name}.`, `Take care${name}.`, `Goodbye${name} — come back any time.`, `Later${name}.`]) };
+    }
+    if (/\b(you(?:'re| are) (?:stupid|dumb|useless|rubbish|terrible|bad|awful)|you suck|shut up|idiot)\b/.test(t)) {
+        return { score: 86, topic: "meta",
+                 text: fresh("insult", [
+                    `Fair enough — I miss things. Which bit did I get wrong? I'd rather fix the answer than the mood.`,
+                    `Noted. If you tell me what you actually wanted, there's a decent chance I can still get there.`
+                 ]) };
+    }
+    if (/\b(i(?:'m| am) (?:bored|not sure|confused)|what should (?:i|we) (?:do|talk about)|entertain me|surprise me)\b/.test(t)) {
+        return { score: 84, topic: "smalltalk",
+                 text: fresh("bored", [
+                    `Options: I can throw a riddle at you, tell you something genuinely odd about the world, do some maths you can check, or just talk. Pick one.`,
+                    `Give me a subject and I'll tell you the most interesting thing I hold about it. Or say "fun fact" and I'll choose.`
+                 ]) };
+    }
+    if (/\b(nice to meet you|pleasure)\b/.test(t)) {
+        return { score: 84, topic: "smalltalk", text: `Likewise${ctx.mem.name ? ", " + ctx.mem.name : ""}.` };
+    }
+    return null;
+});
+
+/* --------------------------------------------------------- opinions */
+skill("opinion", ctx => {
+    const m = ctx.ex.match(/\b(?:what (?:do|are) you think(?:ing)? (?:about|of)|your (?:opinion|view|take) (?:on|about)|do you (?:like|prefer|believe in))\s+(.+?)\s*[?.!]?$/);
+    if (!m) return null;
+    const subject = stripEnds(m[1]);
+    if (!subject || subject.length > 60) return null;
+
+    const hit = findKB(ctx);
+    const grounding = hit && hit.s > .55 ? `\n\nFor what it's worth on the facts: ${hit.entry.s}` : "";
+
+    return { score: 82, topic: subject,
+             text: fresh("opinion", [
+                `Honestly, I hold views about ${subject} the way a map holds views about terrain — I can lay out the arguments, but I don't have a stake in the outcome. The strongest case for it usually rests on what it makes easier; the strongest case against, on what it quietly makes harder. Which of those matters more depends on you.${grounding}`,
+                `I try not to launder a summary as an opinion. On ${subject} there's a defensible case either way, and the interesting question is usually which failure mode you'd rather live with. What's pulling you toward asking?${grounding}`
+             ]) };
+});
+
+/* ------------------------------------------------------- learned facts */
+skill("learned", ctx => {
+    if (!ctx.learned || !ctx.learned.length) return null;
+    /* Only take the turn if the disclosure *is* the message. */
+    if (ctx.wordCount > 14 || ctx.isQuestion) return null;
+    const mem = ctx.mem;
+    const l = ctx.learned;
+
+    if (l.includes("name")) {
+        return { score: 91, topic: "you",
+                 text: fresh("gotname", [
+                    `Good to meet you, ${mem.name}. I'll keep that for this conversation.`,
+                    `Noted — ${mem.name}. What can I do for you?`,
+                    `${mem.name}. Got it.`
+                 ]) };
+    }
+    if (l.includes("like")) {
+        const last = mem.likes[mem.likes.length - 1];
+        return { score: 88, topic: last,
+                 text: fresh("gotlike", [
+                    `Noted — you like ${last}. What draws you to it?`,
+                    `${cap(last)}, filed away. How long have you been into that?`,
+                    `Good to know. Anything in particular about ${last}, or the whole of it?`
+                 ]) };
+    }
+    if (l.includes("dislike")) {
+        return { score: 88, topic: mem.dislikes[mem.dislikes.length - 1],
+                 text: `Understood — that's on the not-for-you list. I'll remember.` };
+    }
+    if (l.includes("job")) {
+        return { score: 87, topic: "you",
+                 text: `${cap(mem.job)} — noted. Is that what you're working on right now, or is this something else?` };
+    }
+    if (l.includes("place")) {
+        return { score: 87, topic: "you", text: `${cap(mem.place)}, noted.` };
+    }
+    if (l.includes("age")) {
+        return { score: 86, topic: "you", text: `Noted.` };
+    }
+    if (l.includes("favourite")) {
+        const f = mem.facts[mem.facts.length - 1];
+        return { score: 86, topic: "you", text: `Your favourite ${f.key} is ${f.value} — I'll remember that.` };
+    }
+    return null;
+});
+
+/* --------------------------------------------------------- follow-ups */
+skill("followup", ctx => {
+    const t = ctx.ex.replace(/[?.!]+$/, "").trim();
+    const mem = ctx.mem;
+
+    if (/^(tell me more|more|go on|continue|elaborate|expand|explain (?:more|further)|go deeper|and then|what else)$/.test(t)) {
+        if (mem.topicKey && KB[mem.topicKey]) {
+            const depth = (mem.depth || 1) + 1;
+            const e = KB[mem.topicKey];
+            return { score: 93, topic: mem.topicKey, topicKey: mem.topicKey, depth,
+                     text: depth === 2 ? e.m
+                         : `That's most of what I hold on ${mem.topicKey}. My reference set is fixed and local, so rather than pad it out — is there a specific part you want pushed on?` };
+        }
+        if (mem.topic) {
+            return { score: 88, topic: mem.topic,
+                     text: `On ${mem.topic} — which direction? I can go into how it works, why it matters, where it breaks down, or how it compares to the alternatives.` };
+        }
+        return { score: 80, text: `More about what, specifically? Point me at the part worth expanding.` };
+    }
+    if (/^(why|why is that|why though|how so|how come|says who|really|is that (?:true|right|so)|are you sure|and)$/.test(t)) {
+        if (mem.topicKey && KB[mem.topicKey] && (mem.depth || 1) < 2 &&
+            !/^(are you sure|really|is that (?:true|right|so)|says who)$/.test(t)) {
+            return { score: 90, topic: mem.topicKey, topicKey: mem.topicKey, depth: 2,
+                     text: KB[mem.topicKey].m };
+        }
+        if (mem.topicKey && !/^(are you sure|really|is that (?:true|right|so)|says who)$/.test(t)) {
+            /* Already gone as deep as the reference set goes — don't just repeat it. */
+            return { score: 88, topic: mem.topicKey, topicKey: mem.topicKey, depth: 3,
+                     text: fresh("why-deep", [
+                        `"Why" splits two ways on ${mem.topicKey}: the mechanism — what physically brings it about — and the reason it ended up that way rather than some other way. I've given you most of the mechanism I hold. Which of the two were you after?`,
+                        `That's the end of what I can tell you about ${mem.topicKey} without inventing detail, and repeating myself wouldn't help. Narrow it down and I'll say plainly whether I have the answer.`
+                     ]) };
+        }
+        if (/^(are you sure|really|is that (?:true|right|so)|says who)$/.test(t)) {
+            return { score: 88, topic: mem.topic,
+                     text: fresh("sure", [
+                        `Reasonably, for the arithmetic and conversions — those are computed rather than recalled, so you can check them yourself. Anything explanatory I'd hold more loosely: my reference set is fixed and finite, and I'd rather you verify than take it on trust.`,
+                        `Worth pushing on. Anything I calculate you can check directly. Anything I explain comes from a local store with real gaps in it, so if it matters, verify it elsewhere.`
+                     ]) };
+        }
+        return { score: 78, topic: mem.topic,
+                 text: `Why what, exactly? Give me the specific claim and I'll try to give you the actual reason rather than a generic one.` };
+    }
+    if (/^(yes|yeah|yep|sure|ok|okay|alright|right|correct|exactly|please|please do|go ahead|do it)$/.test(t)) {
+        if (mem.pendingOffer) {
+            const offer = mem.pendingOffer;
+            mem.pendingOffer = null;
+            if (KB[offer]) return { score: 90, topic: offer, topicKey: offer, depth: 2, text: KB[offer].m };
+        }
+        if (mem.topic) {
+            return { score: 82, topic: mem.topic,
+                     text: fresh("affirm", [
+                        `Right — so where do you want to take ${mem.topic} from here?`,
+                        `Good. What's the next piece of ${mem.topic} you want?`
+                     ]) };
+        }
+        return { score: 70, text: `Go on then — what would you like?` };
+    }
+    if (/^(no|nope|not really|nah|never mind|nevermind|forget it)$/.test(t)) {
+        return { score: 82, topic: mem.topic,
+                 text: fresh("negate", [`Fair enough. Something else?`, `No problem. What would be more useful?`, `Understood — moving on.`]) };
+    }
+    if (/^(hmm+|hm|uh+|erm|idk|i do not know|dunno|maybe|not sure)$/.test(t)) {
+        return { score: 78, topic: mem.topic,
+                 text: fresh("unsure", [
+                    `Take your time. If it helps, tell me roughly what you're circling and I'll do the narrowing.`,
+                    `That's a fine place to be. What's the vaguest version of the question? I can work with vague.`
+                 ]) };
+    }
+    if (/^(lol|haha+|lmao|ha)$/.test(t)) {
+        return { score: 78, text: fresh("laugh", [`Glad that landed.`, `I'll take it.`, `Right?`]) };
+    }
+    return null;
+});
+
+/* ------------------------------------------------------------ fallback */
+function subjectOf(ctx) {
+    const kw = ctx.kw.filter(w => !/^(thing|stuff|something|anything|question|answer)$/.test(w));
+    if (!kw.length) return null;
+    /* prefer the longest content word — usually the most specific */
+    return kw.slice().sort((a, b) => b.length - a.length)[0];
+}
+
+skill("fallback", ctx => {
+    const subject = subjectOf(ctx);
+
+    if (ctx.wordCount <= 2 && /^[a-z]+$/.test(ctx.norm.replace(/\s/g, "")) &&
+        !/[aeiou]/.test(ctx.norm) && ctx.norm.length > 3) {
+        return { score: 20, text: `I couldn't make anything of that one. Try it again in words?` };
+    }
+    if (ctx.norm.length <= 2 && !/^\d+$/.test(ctx.norm)) {
+        return { score: 20, text: `Say a bit more and I'll have something to work with.` };
+    }
+
+    if (ctx.isQuestion) {
+        const q = ctx.qword;
+        const about = subject ? ` about ${subject}` : "";
+        if (q === "where") {
+            return { score: 18, topic: subject,
+                     text: `I hold capitals and not much else geographically, so I'd only be guessing${about}. What are you actually trying to find out? There may be a version of it I can answer properly.` };
+        }
+        if (q === "when") {
+            return { score: 18, topic: subject,
+                     text: `I can do date arithmetic — days until something, what weekday a date falls on, gaps between dates — but historical dates${about} aren't reliably in my local set. Which kind is this?` };
+        }
+        if (q === "why") {
+            return { score: 18, topic: subject,
+                     text: `Worth separating two things there: what triggered it, and what made it possible in the first place. People usually want the second and get told the first. Give me the specifics${about} and I'll take it apart properly rather than hand you a shape.` };
+        }
+        if (q === "how") {
+            return { score: 18, topic: subject,
+                     text: `Depends heavily on the specifics${about}. Tell me where you are now and what finished looks like, and I can be concrete instead of listing generic steps at you.` };
+        }
+        return { score: 16, topic: subject,
+                 text: fresh("q-fallback", [
+                    subject
+                        ? `I don't have anything solid on ${subject} — my knowledge is a fixed local set, so it has real edges and that's outside them. I'd rather say so than improvise something plausible. Is there a related angle I could take?`
+                        : `I'm not sure I've got the question right. Can you put it another way?`,
+                    subject
+                        ? `That's past the edge of what I actually hold about ${subject}. I can do the maths, the conversions, the dates, and a fixed set of explanations — but I won't invent the rest.`
+                        : `Say more? I want to answer the question you're asking rather than the one I've guessed at.`
+                 ]) };
+    }
+
+    if (subject) {
+        return { score: 15, topic: subject,
+                 text: fresh("s-fallback", [
+                    `Understood. What would be most useful on ${subject} — background, a way to think about it, or something concrete to do?`,
+                    `Noted. Is ${subject} the thing you want to work through, or context for something else?`,
+                    `Right. Where do you want to take that — I can go broad on ${subject} or get specific, whichever's more use.`
+                 ]) };
+    }
+    return { score: 12,
+             text: fresh("bare-fallback", [
+                `I follow. What would you like me to do with it?`,
+                `Go on — what's the part you want help with?`,
+                `Understood. What's the question underneath that?`
+             ]) };
+});
+
+/* =========================================================================
+   ENGINE — rank the skills, then shape the winner into Leifi's voice
+   ========================================================================= */
+
+function respond(raw, mem, history) {
+    const ctx = analyze(raw, mem, history);
+    ctx.learned = absorbMemory(raw, mem);
+
+    let best = null;
+    for (const s of SKILLS) {
+        let out;
+        try { out = s.fn(ctx); }
+        catch (err) { console.warn("skill failed:", s.name, err); continue; }
+        if (out && out.text && (!best || out.score > best.score)) {
+            out.skill = s.name;
+            best = out;
+        }
+    }
+    if (!best) best = { score: 0, text: `I'm here — what would you like to talk about?` };
+
+    mem.turn++;
+    mem.lastUserText = ctx.raw;
+    if (best.topicKey) { mem.topicKey = best.topicKey; mem.depth = best.depth || 1; }
+    else if (best.topic && best.topic !== mem.topic) { mem.topicKey = null; mem.depth = 1; }
+    if (best.topic) {
+        mem.topic = best.topic;
+        mem.topics = mem.topics || [];
+        if (mem.topics[mem.topics.length - 1] !== best.topic) mem.topics.push(best.topic);
+    }
+    mem.pendingOffer = best.offerMore ? best.topicKey : null;
+    if (ctx.sentiment) mem.mood = ctx.sentiment > 0 ? "positive" : "negative";
+
+    let text = best.text;
+
+    /* Voice layer — only ever applied to non-deterministic answers, so a
+       calculation never gets dressed up in conversational filler. */
+    if (!best.exact) {
+        if (ctx.repeatOf > 0 && chance(.7)) {
+            text = fresh("repeat", [
+                `You asked me that a moment ago — same answer, for what it's worth.\n\n`,
+                `Circling back to the same one, so: `,
+                `Still the same on my side:\n\n`
+            ]) + text;
+        }
+        if (mem.name && mem.turn > 2 && chance(.1) && !text.includes(mem.name)) {
+            text = `${mem.name}, ` + text.charAt(0).toLowerCase() + text.slice(1);
+        }
+        if (best.offerMore && chance(.55)) {
+            text += "\n\n" + fresh("offer", [
+                `There's more underneath that if you want it.`,
+                `Say the word and I'll go a layer deeper.`,
+                `Happy to push further into it.`
+            ]);
+        }
+    }
+
+    if (text === mem.lastAnswer && !best.exact) {
+        text = `Same answer as before, I'm afraid — ` + text.charAt(0).toLowerCase() + text.slice(1);
+    }
+    mem.lastAnswer = text;
+    return { text, meta: best };
+}
+
+/* =========================================================================
+   MARKDOWN
+   ========================================================================= */
+
+/* A non-printing sentinel, built rather than typed, so it can never collide
+   with anything a response actually contains. */
+const SENT = String.fromCharCode(1);
+const RE_CODE  = new RegExp(SENT + "C(\\d+)" + SENT, "g");
+const RE_FENCE = new RegExp("^" + SENT + "F(\\d+)" + SENT + "$");
+const RE_BLOCK = new RegExp("^\\s{0,3}([-*+]\\s|\\d+[.)]\\s|#{1,3}\\s|>|" + SENT + ")");
+
+function inlineMd(s) {
+    const codes = [];
+    s = String(s).replace(/`([^`]+)`/g, (m0, c) => {
+        codes.push(c);
+        return SENT + "C" + (codes.length - 1) + SENT;
+    });
+    s = esc(s)
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<em>$2</em>")
+        .replace(/~~([^~]+)~~/g, "<del>$1</del>");
+    return s.replace(RE_CODE, (m0, i) => "<code>" + esc(codes[+i]) + "</code>");
+}
+
+function md(src) {
+    const fences = [];
+    const s = String(src).replace(/\r\n/g, "\n")
+        .replace(/```([a-z0-9+#-]*)\n?([\s\S]*?)```/gi, (m0, lang, code) => {
+            fences.push(code.replace(/\n$/, ""));
+            return SENT + "F" + (fences.length - 1) + SENT;
+        });
+
+    const lines = s.split("\n");
+    let html = "", i = 0;
+
+    const list = (tag, items) =>
+        "<" + tag + ">" + items.map(x => "<li>" + inlineMd(x) + "</li>").join("") + "</" + tag + ">";
+
+    while (i < lines.length) {
+        const line = lines[i];
+
+        const f = line.trim().match(RE_FENCE);
+        if (f) {
+            html += '<div class="codeblock"><button class="code-copy" type="button">Copy</button>' +
+                    "<pre><code>" + esc(fences[+f[1]]) + "</code></pre></div>";
+            i++; continue;
+        }
+        if (!line.trim()) { i++; continue; }
+        if (/^\s{0,3}(-{3,}|\*{3,})\s*$/.test(line)) { html += "<hr>"; i++; continue; }
+
+        const h = line.match(/^\s{0,3}(#{1,3})\s+(.*)$/);
+        if (h) {
+            const n = h[1].length;
+            html += "<h" + n + ">" + inlineMd(h[2]) + "</h" + n + ">";
+            i++; continue;
+        }
+        if (/^\s{0,3}>\s?/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s{0,3}>\s?/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s{0,3}>\s?/, "")); i++;
+            }
+            html += "<blockquote>" + items.map(x => "<p>" + inlineMd(x) + "</p>").join("") + "</blockquote>";
+            continue;
+        }
+        if (/^\s{0,3}[-*+]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s{0,3}[-*+]\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s{0,3}[-*+]\s+/, "")); i++;
+            }
+            html += list("ul", items);
+            continue;
+        }
+        if (/^\s{0,3}\d+[.)]\s+/.test(line)) {
+            const items = [];
+            while (i < lines.length && /^\s{0,3}\d+[.)]\s+/.test(lines[i])) {
+                items.push(lines[i].replace(/^\s{0,3}\d+[.)]\s+/, "")); i++;
+            }
+            html += list("ol", items);
+            continue;
+        }
+        const para = [];
+        while (i < lines.length && lines[i].trim() &&
+               !RE_BLOCK.test(lines[i]) &&
+               !/^\s{0,3}(-{3,}|\*{3,})\s*$/.test(lines[i])) {
+            para.push(lines[i]); i++;
+        }
+        if (para.length) html += "<p>" + inlineMd(para.join("\n")).replace(/\n/g, "<br>") + "</p>";
+        else i++;
+    }
+    return html;
+}
+
+/* =========================================================================
+   PERSISTENCE
+   ========================================================================= */
+
+const STORE_KEY = "leifi.store.v2";
+
+const safeStorage = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
+};
+
+const store = { convs: [], currentId: null, theme: "system" };
+
+function loadStore() {
+    try {
+        const raw = safeStorage.get(STORE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.convs)) store.convs = data.convs;
+        store.currentId = data.currentId || null;
+        store.theme = data.theme || "system";
+    } catch (e) {
+        console.warn("Could not restore previous chats:", e);
+    }
+}
+function saveStore() {
+    try {
+        safeStorage.set(STORE_KEY, JSON.stringify({
+            convs: store.convs.slice(0, 40),
+            currentId: store.currentId,
+            theme: store.theme
+        }));
+    } catch (e) { /* quota exceeded: keep running from memory */ }
+}
+
+function currentConv() { return store.convs.find(c => c.id === store.currentId) || null; }
+
+function makeConv() {
+    const conv = { id: uid(), title: "New chat", messages: [], mem: newMemory(), updated: Date.now() };
+    store.convs.unshift(conv);
+    store.currentId = conv.id;
+    return conv;
+}
+function titleFor(text) {
+    const t = String(text).replace(/\s+/g, " ").trim();
+    return t.length > 34 ? t.slice(0, 34).replace(/\s\S*$/, "") + "..." : t;
+}
+
+/* =========================================================================
+   UI
+   ========================================================================= */
+
+const UI = {
+    app: document.getElementById("app"),
+    thread: document.getElementById("thread"),
+    scroller: document.getElementById("scroller"),
+    input: document.getElementById("input"),
+    send: document.getElementById("send"),
+    newChat: document.getElementById("newChat"),
+    convList: document.getElementById("convList"),
+    convName: document.getElementById("convName"),
+    toggleSidebar: document.getElementById("toggleSidebar"),
+    exportBtn: document.getElementById("exportBtn"),
+    aboutBtn: document.getElementById("aboutBtn"),
+    aboutModal: document.getElementById("aboutModal"),
+    aboutClose: document.getElementById("aboutClose"),
+    scrim: document.getElementById("scrim"),
+    toast: document.getElementById("toast"),
+    jump: document.getElementById("jumpBtn")
+};
+
+const ui = { busy: false, abort: false, pinned: true };
+
+let toastTimer = null;
+function toast(msg) {
+    UI.toast.textContent = msg;
+    UI.toast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => UI.toast.classList.remove("show"), 1800);
+}
+
+/* ------------------------------------------------------------- theming */
+function applyTheme(mode) {
+    store.theme = mode;
+    if (mode === "system") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", mode);
+    document.querySelectorAll("[data-theme-set]").forEach(b => {
+        b.setAttribute("aria-pressed", String(b.dataset.themeSet === mode));
+    });
+    saveStore();
+}
+document.querySelectorAll("[data-theme-set]").forEach(btn => {
+    btn.addEventListener("click", () => {
+        applyTheme(btn.dataset.themeSet);
+        toast(btn.dataset.themeSet === "system" ? "Following system theme"
+                                                : cap(btn.dataset.themeSet) + " theme");
+    });
+});
+
+/* ---------------------------------------------------------- scrolling */
+function atBottom() {
+    return UI.scroller.scrollHeight - UI.scroller.scrollTop - UI.scroller.clientHeight < 90;
+}
+function scrollDown(force) {
+    if (!force && !ui.pinned) return;
+    UI.scroller.scrollTop = UI.scroller.scrollHeight;
+}
+UI.scroller.addEventListener("scroll", () => {
+    ui.pinned = atBottom();
+    UI.jump.classList.toggle("show", !ui.pinned);
+});
+UI.jump.addEventListener("click", () => { ui.pinned = true; scrollDown(true); });
+
+/* ------------------------------------------------------ message render */
+const ICONS = {
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 012-2h10"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>'
+};
+
+function messageEl(role, content, opts) {
+    opts = opts || {};
+    const wrap = document.createElement("div");
+    wrap.className = "msg " + role;
+
+    const avatar = document.createElement("div");
+    avatar.className = "avatar";
+    avatar.textContent = role === "assistant" ? "Le" : "Y";
+
+    const body = document.createElement("div");
+    body.className = "body";
+
+    const el = document.createElement("div");
+    if (role === "user") {
+        el.className = "bubble";
+        el.textContent = content;
+    } else {
+        el.className = "prose";
+        el.innerHTML = md(content);
+    }
+    el.dataset.raw = content;
+    body.appendChild(el);
+
+    if (!opts.transient) {
+        const actions = document.createElement("div");
+        actions.className = "actions";
+
+        const copy = document.createElement("button");
+        copy.className = "act";
+        copy.type = "button";
+        copy.innerHTML = ICONS.copy + "<span>Copy</span>";
+        copy.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText(el.dataset.raw || "");
+                toast("Copied");
+            } catch (e) { toast("Clipboard unavailable"); }
+        });
+        actions.appendChild(copy);
+
+        if (role === "assistant" && opts.canRetry) {
+            const retry = document.createElement("button");
+            retry.className = "act";
+            retry.type = "button";
+            retry.innerHTML = ICONS.redo + "<span>Try again</span>";
+            retry.addEventListener("click", regenerate);
+            actions.appendChild(retry);
+        }
+        body.appendChild(actions);
+    }
+
+    wrap.appendChild(avatar);
+    wrap.appendChild(body);
+    return { wrap, content: el };
+}
+
+function wireCodeCopy(root) {
+    root.querySelectorAll(".code-copy").forEach(btn => {
+        if (btn.dataset.wired) return;
+        btn.dataset.wired = "1";
+        btn.addEventListener("click", async () => {
+            const code = btn.parentElement.querySelector("code");
+            try {
+                await navigator.clipboard.writeText(code.textContent);
+                btn.textContent = "Copied";
+                setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+            } catch (e) { toast("Clipboard unavailable"); }
+        });
+    });
+}
+
+const SUGGESTIONS = [
+    ["Test the arithmetic", "What is 17 * 43 + sqrt(144)?"],
+    ["Ask for an explanation", "Explain quantum entanglement"],
+    ["Check the memory", "My name is Sam and I like sailing"],
+    ["Try a pattern", "What comes next: 2, 4, 8, 16?"],
+    ["Convert something", "How many miles is 42 km?"],
+    ["Something lighter", "Tell me a fun fact"]
+];
+
+function renderWelcome() {
+    const div = document.createElement("div");
+    div.className = "welcome";
+    div.innerHTML =
+        '<div class="mark">Le</div>' +
+        "<h1>How can I help?</h1>" +
+        "<p>Ask a question, run some numbers, or just talk.</p>" +
+        '<div class="chips">' +
+        SUGGESTIONS.map(p =>
+            '<button class="chip" type="button" data-prompt="' + esc(p[1]) + '"><b>' +
+            esc(p[0]) + "</b>" + esc(p[1]) + "</button>").join("") +
+        "</div>";
+    div.querySelectorAll(".chip").forEach(chip => {
+        chip.addEventListener("click", () => {
+            UI.input.value = chip.dataset.prompt;
+            autosize();
+            send();
+        });
+    });
+    return div;
+}
+
+function renderThread() {
+    const conv = currentConv();
+    UI.thread.innerHTML = "";
+    UI.convName.textContent = conv ? conv.title : "New chat";
+    if (!conv || !conv.messages.length) {
+        UI.thread.appendChild(renderWelcome());
+        return;
+    }
+    conv.messages.forEach((m, idx) => {
+        const built = messageEl(m.role, m.content, {
+            canRetry: m.role === "assistant" && idx === conv.messages.length - 1
+        });
+        wireCodeCopy(built.content);
+        UI.thread.appendChild(built.wrap);
+    });
+    scrollDown(true);
+}
+
+function renderConvList() {
+    UI.convList.innerHTML = "";
+    if (!store.convs.length) return;
+
+    const label = document.createElement("div");
+    label.className = "conv-label";
+    label.textContent = "Chats";
+    UI.convList.appendChild(label);
+
+    store.convs.forEach(conv => {
+        const row = document.createElement("button");
+        row.className = "conv" + (conv.id === store.currentId ? " active" : "");
+        row.type = "button";
+
+        const title = document.createElement("span");
+        title.className = "conv-title";
+        title.textContent = conv.title;
+        row.appendChild(title);
+
+        const del = document.createElement("span");
+        del.className = "conv-del";
+        del.setAttribute("role", "button");
+        del.title = "Delete chat";
+        del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+        del.addEventListener("click", e => {
+            e.stopPropagation();
+            store.convs = store.convs.filter(c => c.id !== conv.id);
+            if (store.currentId === conv.id) {
+                store.currentId = store.convs.length ? store.convs[0].id : null;
+                if (!store.currentId) makeConv();
+                renderThread();
+            }
+            saveStore();
+            renderConvList();
+            toast("Chat deleted");
+        });
+        row.appendChild(del);
+
+        row.addEventListener("click", () => {
+            if (ui.busy) return;
+            store.currentId = conv.id;
+            saveStore();
+            renderConvList();
+            renderThread();
+            UI.app.classList.remove("mobile-open");
+            UI.scrim.classList.remove("show");
+        });
+        UI.convList.appendChild(row);
+    });
+}
+
+/* ---------------------------------------------------------- streaming */
+function chunkify(text) {
+    /* word-sized pieces, so output arrives the way a model's does */
+    return text.match(/\s*\S+|\s+/g) || [text];
+}
+
+async function streamInto(el, text) {
+    const pieces = chunkify(text);
+    let shown = "", since = 0;
+    for (let i = 0; i < pieces.length; i++) {
+        if (ui.abort) break;
+        shown += pieces[i];
+        since++;
+        if (since >= 2 || i === pieces.length - 1) {
+            el.innerHTML = md(shown) + '<span class="caret"></span>';
+            since = 0;
+            scrollDown();
+        }
+        let delay = 16 + Math.random() * 26;
+        if (/[.!?]["')]?$/.test(pieces[i])) delay += 130;
+        else if (/[,;:]$/.test(pieces[i])) delay += 55;
+        else if (pieces[i].length > 9) delay += 22;
+        await sleep(delay);
+    }
+    el.innerHTML = md(shown);
+    el.dataset.raw = shown;
+    wireCodeCopy(el);
+    scrollDown();
+    return shown;
+}
+
+function thinkingTime(input, output) {
+    return clamp(340 + input.length * 4 + output.length * 1.6 + Math.random() * 420, 380, 2100);
+}
+
+/* ------------------------------------------------------------ sending */
+function setBusy(on) {
+    ui.busy = on;
+    UI.send.classList.toggle("stop", on);
+    UI.send.disabled = on ? false : !UI.input.value.trim();
+    UI.send.title = on ? "Stop generating" : "Send";
+    UI.send.innerHTML = on
+        ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>'
+        : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+}
+
+async function deliver(conv, userText) {
+    ui.abort = false;
+    setBusy(true);
+    ui.pinned = true;
+
+    const think = messageEl("assistant", "", { transient: true });
+    think.content.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+    UI.thread.appendChild(think.wrap);
+    scrollDown(true);
+
+    let answer;
+    try {
+        answer = respond(userText, conv.mem, conv.messages).text;
+    } catch (err) {
+        console.error("Engine error:", err);
+        answer = "Something went wrong while I was working that out. Try phrasing it differently and I'll have another go.";
+    }
+
+    await sleep(thinkingTime(userText, answer));
+    think.wrap.remove();
+
+    if (ui.abort) { setBusy(false); return; }
+
+    const built = messageEl("assistant", "", {});
+    UI.thread.appendChild(built.wrap);
+    const shown = await streamInto(built.content, answer);
+
+    const finalText = (ui.abort && shown !== answer) ? shown + " *(stopped)*" : answer;
+    if (finalText !== shown) {
+        built.content.innerHTML = md(finalText);
+        built.content.dataset.raw = finalText;
+    }
+
+    conv.messages.push({ role: "assistant", content: finalText });
+    conv.updated = Date.now();
+    saveStore();
+    setBusy(false);
+    renderThread();
+    UI.input.focus();
+}
+
+async function send() {
+    if (ui.busy) { ui.abort = true; return; }
+    const text = UI.input.value.trim();
+    if (!text) return;
+
+    const conv = currentConv() || makeConv();
+
+    if (!conv.messages.length) {
+        conv.title = titleFor(text);
+        UI.convName.textContent = conv.title;
+        UI.thread.innerHTML = "";
+    }
+    conv.messages.push({ role: "user", content: text });
+    conv.updated = Date.now();
+
+    UI.input.value = "";
+    autosize();
+    UI.send.disabled = true;
+
+    UI.thread.appendChild(messageEl("user", text, {}).wrap);
+    scrollDown(true);
+
+    renderConvList();
+    saveStore();
+    await deliver(conv, text);
+}
+
+async function regenerate() {
+    if (ui.busy) return;
+    const conv = currentConv();
+    if (!conv || !conv.messages.length) return;
+    if (conv.messages[conv.messages.length - 1].role !== "assistant") return;
+
+    conv.messages.pop();
+    const lastUser = conv.messages.slice().reverse().find(m => m.role === "user");
+    if (!lastUser) return;
+    renderThread();
+    await deliver(conv, lastUser.content);
+}
+
+function newChat() {
+    if (ui.busy) ui.abort = true;
+    const conv = currentConv();
+    if (conv && !conv.messages.length) { renderThread(); UI.input.focus(); return; }
+    makeConv();
+    saveStore();
+    renderConvList();
+    renderThread();
+    UI.input.focus();
+}
+
+function exportChat() {
+    const conv = currentConv();
+    if (!conv || !conv.messages.length) { toast("Nothing to export yet"); return; }
+    const lines = ["# " + conv.title, "", "*Exported " + new Date().toLocaleString() + "*", ""];
+    conv.messages.forEach(m => {
+        lines.push("**" + (m.role === "user" ? "You" : "Leifi") + ":**", "", m.content, "");
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = (conv.title.replace(/[^\w -]/g, "").trim().replace(/\s+/g, "-").toLowerCase() || "leifi-chat") + ".md";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("Exported as Markdown");
+}
+
+/* ------------------------------------------------------------- events */
+function autosize() {
+    UI.input.style.height = "auto";
+    UI.input.style.height = Math.min(UI.input.scrollHeight, 200) + "px";
+}
+
+UI.input.addEventListener("input", () => {
+    autosize();
+    if (!ui.busy) UI.send.disabled = !UI.input.value.trim();
+});
+
+UI.input.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        send();
+        return;
+    }
+    if (e.key === "ArrowUp" && !UI.input.value) {
+        const conv = currentConv();
+        const lastUser = conv && conv.messages.slice().reverse().find(m => m.role === "user");
+        if (lastUser) {
+            e.preventDefault();
+            UI.input.value = lastUser.content;
+            autosize();
+            UI.send.disabled = false;
+        }
+    }
+});
+
+UI.send.addEventListener("click", send);
+UI.newChat.addEventListener("click", newChat);
+UI.exportBtn.addEventListener("click", exportChat);
+
+UI.toggleSidebar.addEventListener("click", () => {
+    if (window.matchMedia("(max-width: 820px)").matches) {
+        const open = UI.app.classList.toggle("mobile-open");
+        UI.scrim.classList.toggle("show", open);
+    } else {
+        UI.app.classList.toggle("collapsed");
+    }
+});
+UI.scrim.addEventListener("click", () => {
+    UI.app.classList.remove("mobile-open");
+    UI.aboutModal.classList.remove("show");
+    UI.scrim.classList.remove("show");
+});
+UI.aboutBtn.addEventListener("click", () => {
+    UI.aboutModal.classList.add("show");
+    UI.scrim.classList.add("show");
+});
+UI.aboutClose.addEventListener("click", () => {
+    UI.aboutModal.classList.remove("show");
+    UI.scrim.classList.remove("show");
+});
+
+document.addEventListener("keydown", e => {
+    const meta = e.metaKey || e.ctrlKey;
+    if (meta && e.key.toLowerCase() === "k") { e.preventDefault(); newChat(); }
+    else if (meta && e.key.toLowerCase() === "b") { e.preventDefault(); UI.toggleSidebar.click(); }
+    else if (e.key === "Escape") {
+        if (ui.busy) ui.abort = true;
+        UI.aboutModal.classList.remove("show");
+        UI.app.classList.remove("mobile-open");
+        UI.scrim.classList.remove("show");
+    }
+});
+
+/* --------------------------------------------------- error resilience */
+window.addEventListener("error", e => {
+    console.error("Unexpected error:", e.error || e.message);
+    if (ui.busy) { setBusy(false); ui.abort = false; toast("Recovered from an error"); }
+});
+window.addEventListener("unhandledrejection", e => {
+    console.error("Unhandled rejection:", e.reason);
+    if (ui.busy) { setBusy(false); ui.abort = false; }
+});
+
+/* ---------------------------------------------------------- bootstrap */
+loadStore();
+applyTheme(store.theme);
+store.convs.forEach(c => {
+    c.mem = Object.assign(newMemory(), c.mem || {});
+    c.messages = Array.isArray(c.messages) ? c.messages : [];
+});
+if (!currentConv()) makeConv();
+renderConvList();
+renderThread();
+setBusy(false);
+UI.input.focus();
+</script>
+</body>
+</html>

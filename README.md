@@ -1,79 +1,71 @@
-# Among Jose
+# Leifi
 
-Among Jose is a text-only multiplayer party game inspired by social deduction games. The web client is built with Next.js 15, TypeScript, TailwindCSS, shadcn-style UI components, Framer Motion, Zustand, and Socket.IO.
+A conversational assistant in a single HTML file. No build step, no server, no
+API key, no network requests — open `index.html` in a browser and it works.
 
-## What is included
+## Running it
 
-- Lobby flow with room codes
-- Up to 8 players per room
-- Private prompt assignment
-- Anonymous answer reveal
-- Text chat during reveal/discussion/voting/results
-- Vote and results flow
-- Scoreboard and round history
-- Host migration when host disconnects
-- Reconnect support with persistent room state during an active game
-- 200+ prompt pairs in the prompt bank
-
-## Important deployment note
-
-Vercel does not host a Socket.IO WebSocket server directly. The Next.js frontend is Vercel-compatible, but the realtime Socket.IO service needs to run on an always-on Node host such as Render, Railway, Fly.io, or a small VPS. Vercel’s docs state that Functions do not support acting as a WebSocket server, and Socket.IO’s Next.js guide warns that Vercel is not a valid deployment target for WebSockets. 
-
-## Local development
-
-1. Install dependencies:
+Double-click `index.html`, or serve the folder:
 
 ```bash
-npm install
+python3 -m http.server 8000
 ```
 
-2. Copy `.env.example` to `.env.local` and set:
+Then open <http://localhost:8000>.
 
-```bash
-NEXT_PUBLIC_SOCKET_URL=http://localhost:3001
-PORT=3001
-CLIENT_ORIGIN=http://localhost:3000
+## What it can actually do
+
+- **Arithmetic** — a real recursive-descent parser (not `eval`): precedence,
+  nesting, powers, factorials, roots, logs, trig, percentages, implicit
+  multiplication, constants, and number words ("twenty five plus seventeen")
+- **Number theory** — primality, prime factorisation, gcd/lcm, Fibonacci,
+  Roman numerals, base conversion
+- **Sequences** — detects arithmetic, geometric, Fibonacci-style, quadratic and
+  square patterns, and explains the rule it found
+- **Units and dates** — length, mass, volume, speed, data, area, temperature;
+  days until a date, weekday of a date, gaps between dates
+- **Text** — letter and word counts, reversal, palindromes, anagrams, case
+- **Reference** — a local knowledge base covering science, computing, economics
+  and philosophy, with a second layer of detail behind "tell me more"
+- **Conversation** — remembers your name, job, location and preferences for the
+  length of a chat; resolves follow-ups like "why?", "go on", "are you sure?";
+  can summarise what you have talked about
+
+It has no internet access, so it says so rather than inventing live data.
+
+## Quality-of-life
+
+Light / dark / system themes (remembered), multiple saved conversations,
+Markdown rendering with copy-able code blocks, streaming responses with a stop
+button, regenerate, Markdown export, and full keyboard control:
+
+| Shortcut | Action |
+| --- | --- |
+| `Enter` / `Shift`+`Enter` | Send / newline |
+| `Ctrl`/`⌘`+`K` | New chat |
+| `Ctrl`/`⌘`+`B` | Toggle sidebar |
+| `Esc` | Stop generating |
+| `↑` (empty box) | Edit last message |
+
+Conversations live in `localStorage` and never leave the browser.
+
+## How it works
+
+Each turn runs through one pipeline: preprocess (normalise, expand
+contractions), analyse (tokens, question type, sentiment), absorb any facts the
+user disclosed, then let every registered skill score the turn. The highest
+confidence wins, and a voice layer adds variation — but only to conversational
+answers, never to a calculation.
+
+Adding a capability means registering one more skill; because matching is by
+score rather than by order, a new skill cannot break an existing one.
+
+```js
+skill("my-skill", ctx => {
+    if (!/pattern/.test(ctx.ex)) return null;
+    return { score: 90, exact: true, topic: "thing", text: "..." };
+});
 ```
 
-3. Start both the Next.js app and the realtime server:
-
-```bash
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-## Realtime server only
-
-```bash
-npm run realtime
-```
-
-## Vercel deployment
-
-1. Push the repo to GitHub.
-2. Import the repo into Vercel.
-3. Set `NEXT_PUBLIC_SOCKET_URL` to the public URL of your deployed realtime server.
-4. Deploy the Next.js app normally.
-
-## Realtime deployment
-
-Deploy `server/index.ts` to Render, Railway, Fly.io, or any Node host that supports WebSockets.
-
-Environment variables:
-
-- `PORT` – server port
-- `CLIENT_ORIGIN` – allowed browser origin for CORS
-- `NEXT_PUBLIC_SOCKET_URL` – browser-facing Socket.IO endpoint used by the Next.js app
-
-## Architecture
-
-- `src/app` – App Router pages
-- `src/components/game` – game screens and lobby UI
-- `src/components/ui` – shadcn-style reusable components
-- `src/shared` – shared Socket.IO types and game models
-- `server` – Socket.IO realtime engine and room lifecycle manager
-
-## Notes
-
-The server uses in-memory room state for simplicity and fast gameplay. That keeps a room alive during an active session and makes reconnects work, but it is single-instance state. For horizontal scaling, add a Redis adapter and a persistent store for room snapshots.
+Set `exact: true` for deterministic output so the variation layer leaves it
+alone.
