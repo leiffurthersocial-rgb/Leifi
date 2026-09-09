@@ -492,6 +492,23 @@ header.topbar {
 }
 .codeblock:hover .code-copy { opacity: 1; }
 
+.artwork {
+    margin: 12px 0 4px;
+    max-width: 320px;
+}
+.artwork canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-sunken);
+}
+.artwork figcaption {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 6px;
+}
 .actions {
     display: flex;
     gap: 2px;
@@ -1136,12 +1153,10 @@ function factorial(n) {
     return r;
 }
 
-function parseMathRaw(src) {
-    const v = parseMath(src, true);
-    return (v && typeof v === "object") ? null : v;
-}
-
-function parseMath(src, allowNaN) {
+/* The parser builds a tree rather than folding values as it goes, so the
+   same parse can be evaluated *and* replayed one reduction at a time to
+   show the working. */
+function parseMathTree(src) {
     const tk = mathTokens(src);
     if (!tk || !tk.length) return null;
     let p = 0;
@@ -1149,61 +1164,54 @@ function parseMath(src, allowNaN) {
     const isOp = v => tk[p] && tk[p].t === "op" && tk[p].v === v;
     const eat  = v => { if (isOp(v)) { p++; return true; } return false; };
 
+    const num = v => ({ t: "num", v });
+    const bin = (op, l, r) => ({ t: "bin", op, l, r });
+
     function expr() {
         let left = term();
         for (;;) {
-            if (eat("+")) left += term();
-            else if (eat("-")) left -= term();
+            if (eat("+")) left = bin("+", left, term());
+            else if (eat("-")) left = bin("-", left, term());
             else return left;
         }
     }
     function term() {
         let left = power();
         for (;;) {
-            if (eat("*")) left *= power();
-            else if (eat("/")) {
-                const d = power();
-                if (d === 0) throw new Error("divide by zero");
-                left /= d;
-            } else if (eat("%")) {
-                const d = power();
-                if (d === 0) throw new Error("divide by zero");
-                left %= d;
-            } else if (peek() && peek().t === "name" && (peek().v === "mod")) {
-                p++; left %= power();
+            if (eat("*")) left = bin("*", left, power());
+            else if (eat("/")) left = bin("/", left, power());
+            else if (eat("%")) left = bin("%", left, power());
+            else if (peek() && peek().t === "name" && peek().v === "mod") {
+                p++; left = bin("%", left, power());
             } else if (peek() && (peek().t === "num" ||
                        (peek().t === "name" && (peek().v in MATH_CONSTS || peek().v in MATH_FUNCS)) ||
                        (peek().t === "op" && peek().v === "("))) {
-                left *= power();                  /* implicit: 2(3+4), 3pi */
+                left = bin("*", left, power());     /* implicit: 2(3+4), 3pi */
             } else return left;
         }
     }
     function power() {
         const base = unary();
-        if (eat("^")) {
-            const exp = power();                  /* right associative */
-            if (Math.abs(exp) > 1024) throw new Error("exponent too large");
-            return Math.pow(base, exp);
-        }
+        if (eat("^")) return bin("^", base, power());   /* right associative */
         return base;
     }
     function unary() {
-        if (eat("-")) return -unary();
+        if (eat("-")) return { t: "neg", a: unary() };
         if (eat("+")) return unary();
         return postfix();
     }
     function postfix() {
         let v = primary();
         for (;;) {
-            if (eat("!")) v = factorial(v);
-            else if (eat("%")) v = v / 100;
+            if (eat("!")) v = { t: "fact", a: v };
+            else if (eat("%")) v = { t: "pct", a: v };
             else return v;
         }
     }
     function primary() {
         const t = peek();
         if (!t) throw new Error("unexpected end");
-        if (t.t === "num") { p++; return t.v; }
+        if (t.t === "num") { p++; return num(t.v); }
         if (t.t === "op" && t.v === "(") {
             p++;
             const v = expr();
@@ -1211,11 +1219,10 @@ function parseMath(src, allowNaN) {
             return v;
         }
         if (t.t === "name") {
-            if (t.v in MATH_CONSTS) { p++; return MATH_CONSTS[t.v]; }
+            if (t.v in MATH_CONSTS) { p++; return { t: "const", name: t.v, v: MATH_CONSTS[t.v] }; }
             if (t.v in MATH_FUNCS) {
                 p++;
-                const fn = MATH_FUNCS[t.v];
-                const args = [];
+                const name = t.v, args = [];
                 if (eat("(")) {
                     if (!eat(")")) {
                         args.push(expr());
@@ -1223,24 +1230,135 @@ function parseMath(src, allowNaN) {
                         if (!eat(")")) throw new Error("missing )");
                     }
                 } else {
-                    args.push(power());           /* sqrt 16 with no brackets */
+                    args.push(power());                 /* sqrt 16, no brackets */
                 }
-                return fn.apply(null, args);
+                return { t: "fn", name, args };
             }
         }
         throw new Error("unexpected token");
     }
 
     try {
-        const value = expr();
-        if (p !== tk.length) return null;         /* trailing junk: reject */
-        if (typeof value !== "number") return null;
-        if (!isFinite(value)) return (allowNaN && Number.isNaN(value)) ? value : null;
-        return value;
+        const ast = expr();
+        if (p !== tk.length) return null;               /* trailing junk */
+        return { ast };
     } catch (err) {
         return { error: err.message };
     }
 }
+
+function evalNode(n) {
+    switch (n.t) {
+        case "num":
+        case "const": return n.v;
+        case "neg":   return -evalNode(n.a);
+        case "fact":  return factorial(evalNode(n.a));
+        case "pct":   return evalNode(n.a) / 100;
+        case "fn":    return MATH_FUNCS[n.name].apply(null, n.args.map(evalNode));
+        case "bin": {
+            const a = evalNode(n.l), b = evalNode(n.r);
+            switch (n.op) {
+                case "+": return a + b;
+                case "-": return a - b;
+                case "*": return a * b;
+                case "/": if (b === 0) throw new Error("divide by zero"); return a / b;
+                case "%": if (b === 0) throw new Error("divide by zero"); return a % b;
+                case "^":
+                    if (Math.abs(b) > 1024) throw new Error("exponent too large");
+                    return Math.pow(a, b);
+            }
+        }
+    }
+    throw new Error("bad node");
+}
+
+const OP_PREC = { "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 3 };
+const OP_SYM  = { "+": "+", "-": "-", "*": "×", "/": "÷", "%": " mod ", "^": "^" };
+
+function renderNode(n, parentPrec) {
+    parentPrec = parentPrec || 0;
+    switch (n.t) {
+        case "num":   return fmtNum(n.v);
+        case "const": return n.name === "pi" ? "π" : n.name;
+        case "neg":   return "-" + renderNode(n.a, 4);
+        case "fact":  return renderNode(n.a, 4) + "!";
+        case "pct":   return renderNode(n.a, 4) + "%";
+        case "fn":
+            if (n.name === "sqrt" && n.args.length === 1) return "\u221A" + renderNode(n.args[0], 4);
+            return n.name + "(" + n.args.map(a => renderNode(a, 0)).join(", ") + ")";
+        case "bin": {
+            const pr = OP_PREC[n.op];
+            const sym = n.op === "%" ? OP_SYM[n.op] : " " + OP_SYM[n.op] + " ";
+            const body = renderNode(n.l, pr) + sym +
+                         renderNode(n.r, pr + (n.op === "^" ? 0 : 1));
+            return pr < parentPrec ? "(" + body + ")" : body;
+        }
+    }
+    return "?";
+}
+
+/* Post-order search: the first node whose operands are all plain numbers is
+   exactly the one a person would evaluate next. */
+function findReducible(n) {
+    switch (n.t) {
+        case "num": return null;
+        case "const": return n;
+        case "bin":
+            return findReducible(n.l) || findReducible(n.r) ||
+                   (n.l.t === "num" && n.r.t === "num" ? n : null);
+        case "fn": {
+            for (const a of n.args) { const r = findReducible(a); if (r) return r; }
+            return n.args.every(a => a.t === "num") ? n : null;
+        }
+        default:
+            return findReducible(n.a) || (n.a.t === "num" ? n : null);
+    }
+}
+
+function countOps(n) {
+    switch (n.t) {
+        case "num": case "const": return 0;
+        case "bin": return 1 + countOps(n.l) + countOps(n.r);
+        case "fn":  return 1 + n.args.reduce((s, a) => s + countOps(a), 0);
+        default:    return 1 + countOps(n.a);
+    }
+}
+
+/* Replays the evaluation, one reduction per line. Mutates the tree. */
+function mathSteps(ast, max) {
+    max = max || 10;
+    const out = [renderNode(ast)];
+    let guard = 0;
+    while (ast.t !== "num" && guard++ < 60 && out.length <= max) {
+        const node = findReducible(ast);
+        if (!node) break;
+        const v = evalNode(node);
+        Object.keys(node).forEach(k => delete node[k]);
+        node.t = "num";
+        node.v = v;
+        const line = renderNode(ast);
+        if (line !== out[out.length - 1]) out.push(line);
+    }
+    return out;
+}
+
+function parseMathRaw(src) {
+    const v = parseMath(src, true);
+    return (v && typeof v === "object") ? null : v;
+}
+
+function parseMath(src, allowNaN) {
+    const parsed = parseMathTree(src);
+    if (!parsed) return null;
+    if (parsed.error) return { error: parsed.error };
+    let value;
+    try { value = evalNode(parsed.ast); }
+    catch (err) { return { error: err.message }; }
+    if (typeof value !== "number") return null;
+    if (!isFinite(value)) return (allowNaN && Number.isNaN(value)) ? value : null;
+    return value;
+}
+
 
 /* Pulls a computable expression out of ordinary English. */
 function mathFromText(raw) {
@@ -1286,7 +1404,8 @@ function mathFromText(raw) {
     if (/[a-z]/.test(t.replace(/sqrt|cbrt|log10|log2|log|ln|exp|sinh|cosh|tanh|asin|acos|atan|sin|cos|tan|abs|floor|ceil|round|sign|min|max|mod|pi|tau|phi|e/g, ""))) return null;
     if (t.length > 200) return null;
 
-    let value = parseMath(t);
+    const parsed = parseMathTree(t);
+    let value = parsed && !parsed.error ? parseMath(t) : parseMath(t);
     if (value === null) {
         /* parseMath rejects NaN as non-finite; re-check so we can explain it */
         const retry = parseMathRaw(t);
@@ -1296,7 +1415,10 @@ function mathFromText(raw) {
         return null;
     }
     if (typeof value === "object") return { expr: t, error: value.error };
-    return { expr: t, value };
+    /* re-parse: mathSteps mutates the tree it is given */
+    const tree = parseMathTree(t);
+    const ast = tree && !tree.error ? tree.ast : null;
+    return { expr: t, value, ast, ops: ast ? countOps(ast) : 0 };
 }
 
 function prettyExpr(e) {
@@ -1587,34 +1709,302 @@ const KB = {
         s: "Democracy is a system where political authority derives from the governed, usually through regular competitive elections.",
         d: "Elections alone are not sufficient in practice. Working democracies also need rule of law, protection of minority rights, free press and information, and a real possibility of peaceful transfer of power.",
         m: "Arrow's theorem shows no ranked voting method can satisfy a short list of obviously reasonable fairness criteria at once. Voting systems are therefore trade-offs, not solved problems — which is why the choice between first-past-the-post, proportional and ranked-choice is genuinely consequential."
+    },
+
+    pi: {
+        a: ["π", "circle constant"],
+        s: "Pi is the ratio of any circle's circumference to its diameter, about 3.14159.",
+        d: "It is the same for every circle, which is what makes it a constant rather than a measurement. It is irrational — its decimal expansion never repeats and never terminates — and also transcendental, meaning it is not the root of any polynomial with rational coefficients. That second property is what proves you cannot square the circle with compass and straightedge.",
+        m: "It shows up far outside geometry: in the normal distribution, in Fourier analysis, in the period of a pendulum. That is usually a sign that circles or rotation are hiding somewhere in the structure of the problem."
+    },
+    "prime numbers": {
+        a: ["prime", "primes"],
+        s: "A prime is a whole number greater than 1 divisible only by 1 and itself.",
+        d: "They are the multiplicative atoms of arithmetic: every integer above 1 factors into primes in exactly one way, which is the fundamental theorem of arithmetic. Euclid proved over two thousand years ago that there are infinitely many, with an argument short enough to hold in your head.",
+        m: "They thin out as you go — roughly one in every ln(n) numbers near n — but never stop. Their apparent randomness is what makes RSA encryption work: multiplying two large primes is trivial, and undoing it is not."
+    },
+    calculus: {
+        a: ["derivative", "integral", "differentiation", "integration"],
+        s: "Calculus is the mathematics of continuous change: rates of change, and accumulation.",
+        d: "Differentiation finds the instantaneous rate of change of a quantity — the slope of its graph at a point. Integration finds accumulated total — the area under a curve. The fundamental theorem of calculus says these two are inverse operations, which is the insight that makes the whole subject work.",
+        m: "Newton and Leibniz developed it independently and fought bitterly over priority. Leibniz's notation won because it is better: dy/dx genuinely behaves like a ratio in ways that make the chain rule and substitution feel almost mechanical."
+    },
+    probability: {
+        a: ["chance", "odds", "likelihood"],
+        s: "Probability is the mathematics of uncertainty, assigning numbers between 0 and 1 to how likely things are.",
+        d: "The rules are few: probabilities are non-negative, the whole sample space sums to 1, and mutually exclusive events add. Almost everything else follows. Conditional probability — how likely A is given that B happened — is where most real-world reasoning actually lives.",
+        m: "Human intuition is famously poor here. The base rate fallacy is the big one: a test that is 99% accurate for a disease affecting 1 in 10,000 people will still return mostly false positives, because there are so many more healthy people to be wrong about."
+    },
+    statistics: {
+        a: ["average", "mean", "median", "standard deviation"],
+        s: "Statistics is the discipline of drawing conclusions about a population from a sample of it.",
+        d: "The mean is the balance point and is dragged around by outliers; the median is the middle value and is not. Standard deviation measures spread. A confidence interval expresses how much the estimate would wobble if you drew a different sample — it is not a claim about the truth being random.",
+        m: "The most common failure is not arithmetic but design. Correlation does not imply causation, p-values do not measure how likely a hypothesis is, and a result found by testing twenty things and reporting the one that worked is not really a result at all."
+    },
+    infinity: {
+        a: ["infinite", "cantor"],
+        s: "Infinity is not a number but a description of something without bound — and there is more than one size of it.",
+        d: "Cantor showed the integers and the fractions can be paired off one-to-one, so they are the same size of infinite: countable. The real numbers cannot be, by his diagonal argument. So there are strictly more reals than integers, even though both are infinite.",
+        m: "The continuum hypothesis asks whether any infinity sits between those two sizes. Gödel and Cohen showed the question cannot be settled from the standard axioms of set theory — you can consistently assume either answer. That is a genuinely strange fact about mathematics."
+    },
+    "golden ratio": {
+        a: ["phi", "fibonacci spiral"],
+        s: "The golden ratio, about 1.618, is the proportion where the whole relates to the larger part as the larger does to the smaller.",
+        d: "It satisfies phi squared equals phi plus one, and it is the limit of the ratio of consecutive Fibonacci numbers. It appears genuinely in phyllotaxis — the arrangement of leaves and seeds — because it is the number hardest to approximate with fractions, which spaces growth most evenly.",
+        m: "Most claims about it in art and architecture are retrofitted. The Parthenon and the Mona Lisa were almost certainly not designed around it; you can find approximately 1.6 in anything if you choose your measurements freely enough."
+    },
+    "imaginary numbers": {
+        a: ["complex numbers", "imaginary unit"],
+        s: "Imaginary numbers extend arithmetic with i, defined as a square root of -1.",
+        d: "Combined with the reals they give the complex numbers, and with them every polynomial of degree n has exactly n roots — the fundamental theorem of algebra. The name is a historical accident: they are no less real than negative numbers, which were also once considered absurd.",
+        m: "Geometrically, multiplying by i is a 90-degree rotation. That is why complex numbers are the natural language for anything oscillating — alternating current, waves, signal processing, and the whole formalism of quantum mechanics."
+    },
+    "game theory": {
+        a: ["prisoners dilemma", "nash equilibrium", "zero sum"],
+        s: "Game theory studies decisions where the best move depends on what everyone else does.",
+        d: "A Nash equilibrium is a set of strategies where nobody gains by unilaterally changing theirs. The prisoner's dilemma is the famous case where individually rational choices produce a collectively worse outcome than cooperation would.",
+        m: "Repetition changes everything. In a one-shot dilemma defection dominates; when the game repeats indefinitely, strategies like tit-for-tat — cooperate first, then mirror — do well, which is one plausible account of how cooperation evolves without altruism."
+    },
+    "chaos theory": {
+        a: ["butterfly effect", "chaotic"],
+        s: "Chaos theory studies systems that are fully deterministic yet practically unpredictable.",
+        d: "The defining feature is sensitive dependence on initial conditions: two nearly identical starting states diverge exponentially. Nothing random is involved — the equations are exact — but any measurement error grows until the prediction is worthless.",
+        m: "This is why weather forecasts degrade past about ten days no matter how good the model or the data. Climate is a different question: you cannot say whether it will rain in Oslo on a given day next year, but you can say a great deal about the average."
+    },
+    electricity: {
+        a: ["current", "voltage", "electric", "circuit"],
+        s: "Electricity is the flow and accumulation of electric charge.",
+        d: "Voltage is the difference in electrical potential that pushes charge; current is the rate at which it flows; resistance opposes it. Ohm's law ties them together as V = IR. Power, the rate of energy transfer, is voltage times current.",
+        m: "The electrons themselves drift astonishingly slowly — millimetres per second in a wire. What travels near light speed is the electromagnetic field that tells them to move, which is why a light comes on the instant you flip the switch."
+    },
+    magnetism: {
+        a: ["magnet", "magnetic field", "electromagnetism"],
+        s: "Magnetism is the force produced by moving charge, and is inseparable from electricity.",
+        d: "Maxwell unified the two: a changing magnetic field induces an electric one and vice versa, which is exactly how generators, transformers and motors work. In permanent magnets the effect comes from aligned electron spins within the material.",
+        m: "Relativity makes the unification literal. A magnetic field is, in a sense, what an electric field looks like from a moving frame — the two are components of a single electromagnetic field seen from different perspectives."
+    },
+    light: {
+        a: ["photon", "wavelength", "spectrum", "speed of light"],
+        s: "Light is electromagnetic radiation, and behaves as both a wave and a stream of particles.",
+        d: "Its wavelength determines colour, and visible light occupies a narrow band between about 380 and 700 nanometres. In vacuum it travels at 299,792,458 metres per second — a figure that is now exact by definition, because the metre is defined from it.",
+        m: "The wave-particle duality is not a compromise or a metaphor. Light produces interference patterns like a wave and deposits energy in discrete quanta like a particle, and any complete description has to accommodate both."
+    },
+    sound: {
+        a: ["acoustics", "decibel", "frequency", "hearing"],
+        s: "Sound is a pressure wave travelling through a medium — which is why it cannot cross a vacuum.",
+        d: "Frequency determines pitch and amplitude determines loudness. In air at room temperature it travels about 343 m/s, and roughly four times faster in water. Human hearing spans about 20 Hz to 20 kHz, with the upper limit dropping steadily with age.",
+        m: "The decibel scale is logarithmic, so 90 dB is ten times the intensity of 80 dB rather than slightly more. That compression matches how hearing actually works: perception of loudness is roughly logarithmic too."
+    },
+    "periodic table": {
+        a: ["elements", "mendeleev", "chemical element"],
+        s: "The periodic table arranges the elements by atomic number so that chemically similar ones fall into columns.",
+        d: "Rows are periods, columns are groups. Elements in a group share their outer electron configuration, which is why they behave alike — all the noble gases are inert, all the alkali metals react violently with water.",
+        m: "Mendeleev's real achievement was leaving gaps. He predicted the properties of undiscovered elements from where the holes were, and when gallium and germanium turned up matching his descriptions, the table stopped looking like bookkeeping and started looking like physics."
+    },
+    "immune system": {
+        a: ["immunity", "antibody", "white blood cells"],
+        s: "The immune system is the body's layered defence against pathogens.",
+        d: "Innate immunity responds fast and generically — barriers, inflammation, phagocytes. Adaptive immunity is slower but specific: B cells make antibodies against a particular target, T cells kill infected cells, and both leave memory cells behind so a second encounter is far quicker.",
+        m: "Its hardest problem is telling self from non-self. Get that wrong in one direction and you get autoimmune disease; in the other, tumours and chronic infections go unchallenged. Much of modern cancer therapy is about removing the brakes that stop T cells attacking."
+    },
+    antibiotics: {
+        a: ["antibiotic", "penicillin", "antibiotic resistance"],
+        s: "Antibiotics are drugs that kill bacteria or stop them reproducing.",
+        d: "They exploit differences between bacterial and human cells — penicillin, for instance, disrupts the bacterial cell wall, which human cells do not have. They do nothing whatsoever against viruses, which is why they are useless for a cold.",
+        m: "Resistance is evolution operating on a timescale you can watch. Every incomplete course and every unnecessary prescription selects for survivors, and the pipeline of genuinely new antibiotic classes has been close to empty for decades."
+    },
+    virus: {
+        a: ["viruses", "viral", "infection"],
+        s: "A virus is genetic material in a protein coat that can only reproduce inside a host cell.",
+        d: "It carries no machinery of its own for metabolism or replication, so it hijacks the cell's. Whether that counts as alive is largely a definitional argument rather than a factual one.",
+        m: "They mutate fast, especially RNA viruses with sloppy copying. That is why flu vaccines are reformulated annually while measles vaccines last a lifetime — the measles virus simply does not drift much."
+    },
+    "nuclear energy": {
+        a: ["nuclear power", "fission", "fusion", "reactor"],
+        s: "Nuclear energy comes from changes in atomic nuclei, which release millions of times more energy per atom than chemical reactions.",
+        d: "Fission splits heavy nuclei such as uranium-235 and is what every commercial reactor uses. Fusion joins light nuclei and is what powers stars; on Earth it has been achieved but not yet sustained at net energy gain in a practical, continuous way.",
+        m: "The mass difference between reactants and products is the energy, via E = mc². The engineering difficulty with fusion is confinement: you need plasma at over a hundred million degrees held stable, and no material container can touch it."
+    },
+    "plate tectonics": {
+        a: ["continental drift", "tectonic plates", "pangaea"],
+        s: "Plate tectonics is the theory that Earth's outer shell is broken into plates that move over the mantle.",
+        d: "They separate at mid-ocean ridges where new crust forms, collide at convergent boundaries producing mountains and subduction zones, and slide past each other at transform faults. Movement is a few centimetres a year — roughly the speed fingernails grow.",
+        m: "Wegener proposed continental drift in 1912 and was dismissed for decades because he had no mechanism. Seafloor spreading, discovered through magnetic striping on the ocean floor in the 1960s, supplied it and settled the argument."
     }
 };
 
 /* ============================ reference tables ============================ */
 
+/* Every UN member state, plus widely recognised others and common aliases.
+   Countries with a genuinely split or contested capital carry a note. */
 const CAPITALS = {
-    france:"Paris", germany:"Berlin", italy:"Rome", spain:"Madrid", portugal:"Lisbon",
-    "united kingdom":"London", uk:"London", england:"London", scotland:"Edinburgh",
-    ireland:"Dublin", norway:"Oslo", sweden:"Stockholm", denmark:"Copenhagen",
-    finland:"Helsinki", iceland:"Reykjavík", netherlands:"Amsterdam", belgium:"Brussels",
-    switzerland:"Bern", austria:"Vienna", poland:"Warsaw", "czech republic":"Prague",
-    czechia:"Prague", hungary:"Budapest", greece:"Athens", turkey:"Ankara",
-    russia:"Moscow", ukraine:"Kyiv", romania:"Bucharest", bulgaria:"Sofia",
-    croatia:"Zagreb", serbia:"Belgrade", estonia:"Tallinn", latvia:"Riga",
-    lithuania:"Vilnius", "united states":"Washington, D.C.", usa:"Washington, D.C.",
-    us:"Washington, D.C.", america:"Washington, D.C.", canada:"Ottawa",
-    mexico:"Mexico City", brazil:"Brasília", argentina:"Buenos Aires", chile:"Santiago",
-    peru:"Lima", colombia:"Bogotá", venezuela:"Caracas", cuba:"Havana",
-    china:"Beijing", japan:"Tokyo", "south korea":"Seoul", "north korea":"Pyongyang",
-    india:"New Delhi", pakistan:"Islamabad", bangladesh:"Dhaka", indonesia:"Jakarta",
-    thailand:"Bangkok", vietnam:"Hanoi", philippines:"Manila", malaysia:"Kuala Lumpur",
-    singapore:"Singapore", nepal:"Kathmandu", israel:"Jerusalem", iran:"Tehran",
-    iraq:"Baghdad", "saudi arabia":"Riyadh", "united arab emirates":"Abu Dhabi",
-    uae:"Abu Dhabi", qatar:"Doha", egypt:"Cairo", morocco:"Rabat", algeria:"Algiers",
-    tunisia:"Tunis", nigeria:"Abuja", kenya:"Nairobi", ethiopia:"Addis Ababa",
-    ghana:"Accra", "south africa":"Pretoria", tanzania:"Dodoma", uganda:"Kampala",
-    australia:"Canberra", "new zealand":"Wellington", fiji:"Suva"
+    /* --- Africa --- */
+    algeria:"Algiers", angola:"Luanda", benin:"Porto-Novo", botswana:"Gaborone",
+    "burkina faso":"Ouagadougou", burundi:"Gitega", "cabo verde":"Praia",
+    cameroon:"Yaoundé", "central african republic":"Bangui", chad:"N'Djamena",
+    comoros:"Moroni", "republic of the congo":"Brazzaville",
+    "democratic republic of the congo":"Kinshasa", "cote d'ivoire":"Yamoussoukro",
+    djibouti:"Djibouti", egypt:"Cairo", "equatorial guinea":"Malabo",
+    eritrea:"Asmara", eswatini:"Mbabane", ethiopia:"Addis Ababa", gabon:"Libreville",
+    gambia:"Banjul", ghana:"Accra", guinea:"Conakry", "guinea-bissau":"Bissau",
+    kenya:"Nairobi", lesotho:"Maseru", liberia:"Monrovia", libya:"Tripoli",
+    madagascar:"Antananarivo", malawi:"Lilongwe", mali:"Bamako",
+    mauritania:"Nouakchott", mauritius:"Port Louis", morocco:"Rabat",
+    mozambique:"Maputo", namibia:"Windhoek", niger:"Niamey", nigeria:"Abuja",
+    rwanda:"Kigali", "sao tome and principe":"São Tomé", senegal:"Dakar",
+    seychelles:"Victoria", "sierra leone":"Freetown", somalia:"Mogadishu",
+    "south africa":"Pretoria", "south sudan":"Juba", sudan:"Khartoum",
+    tanzania:"Dodoma", togo:"Lomé", tunisia:"Tunis", uganda:"Kampala",
+    zambia:"Lusaka", zimbabwe:"Harare",
+
+    /* --- Americas --- */
+    "antigua and barbuda":"St. John's", argentina:"Buenos Aires", bahamas:"Nassau",
+    barbados:"Bridgetown", belize:"Belmopan", bolivia:"Sucre", brazil:"Brasília",
+    canada:"Ottawa", chile:"Santiago", colombia:"Bogotá", "costa rica":"San José",
+    cuba:"Havana", dominica:"Roseau", "dominican republic":"Santo Domingo",
+    ecuador:"Quito", "el salvador":"San Salvador", grenada:"St. George's",
+    guatemala:"Guatemala City", guyana:"Georgetown", haiti:"Port-au-Prince",
+    honduras:"Tegucigalpa", jamaica:"Kingston", mexico:"Mexico City",
+    nicaragua:"Managua", panama:"Panama City", paraguay:"Asunción", peru:"Lima",
+    "saint kitts and nevis":"Basseterre", "saint lucia":"Castries",
+    "saint vincent and the grenadines":"Kingstown", suriname:"Paramaribo",
+    "trinidad and tobago":"Port of Spain", "united states":"Washington, D.C.",
+    uruguay:"Montevideo", venezuela:"Caracas",
+
+    /* --- Asia --- */
+    afghanistan:"Kabul", armenia:"Yerevan", azerbaijan:"Baku", bahrain:"Manama",
+    bangladesh:"Dhaka", bhutan:"Thimphu", brunei:"Bandar Seri Begawan",
+    cambodia:"Phnom Penh", china:"Beijing", cyprus:"Nicosia", georgia:"Tbilisi",
+    india:"New Delhi", indonesia:"Jakarta", iran:"Tehran", iraq:"Baghdad",
+    israel:"Jerusalem", japan:"Tokyo", jordan:"Amman", kazakhstan:"Astana",
+    kuwait:"Kuwait City", kyrgyzstan:"Bishkek", laos:"Vientiane", lebanon:"Beirut",
+    malaysia:"Kuala Lumpur", maldives:"Malé", mongolia:"Ulaanbaatar",
+    myanmar:"Naypyidaw", nepal:"Kathmandu", "north korea":"Pyongyang",
+    oman:"Muscat", pakistan:"Islamabad", palestine:"Ramallah",
+    philippines:"Manila", qatar:"Doha", "saudi arabia":"Riyadh",
+    singapore:"Singapore", "south korea":"Seoul",
+    "sri lanka":"Sri Jayawardenepura Kotte", syria:"Damascus",
+    tajikistan:"Dushanbe", thailand:"Bangkok", "timor-leste":"Dili",
+    turkey:"Ankara", turkmenistan:"Ashgabat", "united arab emirates":"Abu Dhabi",
+    uzbekistan:"Tashkent", vietnam:"Hanoi", yemen:"Sana'a", taiwan:"Taipei",
+
+    /* --- Europe --- */
+    albania:"Tirana", andorra:"Andorra la Vella", austria:"Vienna",
+    belarus:"Minsk", belgium:"Brussels", "bosnia and herzegovina":"Sarajevo",
+    bulgaria:"Sofia", croatia:"Zagreb", czechia:"Prague", denmark:"Copenhagen",
+    estonia:"Tallinn", finland:"Helsinki", france:"Paris", germany:"Berlin",
+    greece:"Athens", hungary:"Budapest", iceland:"Reykjavík", ireland:"Dublin",
+    italy:"Rome", kosovo:"Pristina", latvia:"Riga", liechtenstein:"Vaduz",
+    lithuania:"Vilnius", luxembourg:"Luxembourg City", malta:"Valletta",
+    moldova:"Chișinău", monaco:"Monaco", montenegro:"Podgorica",
+    netherlands:"Amsterdam", "north macedonia":"Skopje", norway:"Oslo",
+    poland:"Warsaw", portugal:"Lisbon", romania:"Bucharest", russia:"Moscow",
+    "san marino":"San Marino", serbia:"Belgrade", slovakia:"Bratislava",
+    slovenia:"Ljubljana", spain:"Madrid", sweden:"Stockholm",
+    switzerland:"Bern", ukraine:"Kyiv", "united kingdom":"London",
+    "vatican city":"Vatican City",
+
+    /* --- Oceania --- */
+    australia:"Canberra", fiji:"Suva", kiribati:"Tarawa",
+    "marshall islands":"Majuro", micronesia:"Palikir", nauru:"Yaren",
+    "new zealand":"Wellington", palau:"Ngerulmud",
+    "papua new guinea":"Port Moresby", samoa:"Apia", "solomon islands":"Honiara",
+    tonga:"Nuku'alofa", tuvalu:"Funafuti", vanuatu:"Port Vila"
 };
+
+/* Alternative names people actually type. */
+const COUNTRY_ALIASES = {
+    uk:"united kingdom", "great britain":"united kingdom", britain:"united kingdom",
+    usa:"united states", us:"united states", america:"united states",
+    "united states of america":"united states",
+    uae:"united arab emirates", emirates:"united arab emirates",
+    drc:"democratic republic of the congo", congo:"democratic republic of the congo",
+    "dr congo":"democratic republic of the congo", zaire:"democratic republic of the congo",
+    "ivory coast":"cote d'ivoire", "côte d'ivoire":"cote d'ivoire",
+    holland:"netherlands", "the netherlands":"netherlands",
+    "czech republic":"czechia", burma:"myanmar", "east timor":"timor-leste",
+    "cape verde":"cabo verde", swaziland:"eswatini", macedonia:"north macedonia",
+    persia:"iran", siam:"thailand", vatican:"vatican city",
+    "the vatican":"vatican city", "holy see":"vatican city",
+    korea:"south korea", "republic of korea":"south korea",
+    "s korea":"south korea", "n korea":"north korea",
+    "dprk":"north korea", "türkiye":"turkey", turkiye:"turkey",
+    "the gambia":"gambia", "the bahamas":"bahamas", "the philippines":"philippines",
+    "the sudan":"sudan", "papua":"papua new guinea",
+    "bosnia":"bosnia and herzegovina", "trinidad":"trinidad and tobago",
+    "antigua":"antigua and barbuda", "st lucia":"saint lucia",
+    "st kitts":"saint kitts and nevis", "st vincent":"saint vincent and the grenadines"
+};
+
+/* Constituent countries people ask about even though they are not UN states. */
+const SUB_CAPITALS = {
+    england:"London", scotland:"Edinburgh", wales:"Cardiff",
+    "northern ireland":"Belfast", greenland:"Nuuk", "hong kong":"Hong Kong",
+    "puerto rico":"San Juan", bermuda:"Hamilton", "faroe islands":"Tórshavn"
+};
+
+/* Where the simple answer would be misleading. */
+const CAPITAL_NOTES = {
+    "south africa":"South Africa splits the roles: Pretoria is the executive capital, Cape Town the legislative, and Bloemfontein the judicial.",
+    bolivia:"Sucre is the constitutional capital; La Paz holds the government and is where most business happens.",
+    netherlands:"Amsterdam is the constitutional capital, but the government, parliament and court sit in The Hague.",
+    "cote d'ivoire":"Yamoussoukro is the official capital; Abidjan remains the largest city and the seat of most government activity.",
+    benin:"Porto-Novo is the official capital; Cotonou is the seat of government and the larger city.",
+    "sri lanka":"Sri Jayawardenepura Kotte is the official capital; Colombo is the commercial centre and where most institutions sit.",
+    eswatini:"Mbabane is the administrative capital; Lobamba is the royal and legislative one.",
+    tanzania:"Dodoma is the official capital; Dar es Salaam is far larger and still holds much of the government.",
+    malaysia:"Kuala Lumpur is the capital; Putrajaya is the administrative centre.",
+    chile:"Santiago is the capital, though the National Congress sits in Valparaíso.",
+    switzerland:"Bern is the de facto capital — Switzerland deliberately has no official one, calling Bern the federal city.",
+    nauru:"Nauru has no official capital; Yaren is where the government sits, so it is usually given as the answer.",
+    israel:"Israel proclaims Jerusalem as its capital and its government sits there, but that status is disputed internationally and most embassies have historically been in Tel Aviv.",
+    palestine:"Ramallah is the administrative seat; Palestine claims East Jerusalem as its capital.",
+    myanmar:"Naypyidaw has been the capital since 2006, when it replaced Yangon.",
+    kazakhstan:"Astana — renamed Nur-Sultan between 2019 and 2022, then changed back."
+};
+
+/* Naive title-casing mangles connectives and accents, so override those. */
+const COUNTRY_DISPLAY = {
+    "cote d'ivoire": "Côte d'Ivoire",
+    "sao tome and principe": "São Tomé and Príncipe",
+    "united states": "the United States",
+    "united kingdom": "the United Kingdom",
+    "united arab emirates": "the United Arab Emirates",
+    "democratic republic of the congo": "the Democratic Republic of the Congo",
+    "republic of the congo": "the Republic of the Congo",
+    "netherlands": "the Netherlands",
+    "bahamas": "the Bahamas",
+    "gambia": "the Gambia",
+    "philippines": "the Philippines",
+    "maldives": "the Maldives",
+    "marshall islands": "the Marshall Islands",
+    "solomon islands": "the Solomon Islands",
+    "central african republic": "the Central African Republic"
+};
+const SMALL_WORDS = new Set(["and", "of", "the", "da", "and"]);
+
+function countryName(key) {
+    if (COUNTRY_DISPLAY[key]) return COUNTRY_DISPLAY[key];
+    return key.split(" ").map((w, i) => {
+        if (i > 0 && SMALL_WORDS.has(w)) return w;
+        return w.split("-").map(cap).join("-");
+    }).join(" ");
+}
+
+function resolveCountry(name) {
+    let n = normalize(name).replace(/^(the)\s+/, "").replace(/[.?!]$/, "").trim();
+    if (COUNTRY_ALIASES[n]) n = COUNTRY_ALIASES[n];
+    if (CAPITALS[n] || SUB_CAPITALS[n]) return n;
+    /* tolerate spelling slips */
+    let best = null;
+    for (const k of Object.keys(CAPITALS).concat(Object.keys(COUNTRY_ALIASES))) {
+        const s = similarity(n, k);
+        if (s > .82 && (!best || s > best.s)) best = { k, s };
+    }
+    if (!best) return null;
+    return COUNTRY_ALIASES[best.k] || best.k;
+}
+
 
 const DICTIONARY = {
     serendipity: "the occurrence of valuable discoveries by accident rather than design",
@@ -1783,17 +2173,53 @@ const FACTS = [
 ];
 
 const RIDDLES = [
-    { q: "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?", a: "An echo." },
-    { q: "The more of me you take, the more you leave behind. What am I?", a: "Footsteps." },
-    { q: "I have cities but no houses, mountains but no trees, and water but no fish. What am I?", a: "A map." },
-    { q: "What can travel around the world while staying in a corner?", a: "A postage stamp." },
-    { q: "I'm light as a feather, yet the strongest person can't hold me for more than five minutes. What am I?", a: "Your breath." },
-    { q: "What has keys but opens no locks, space but no room, and lets you enter but not go in?", a: "A keyboard." },
-    { q: "Forward I'm heavy, backward I'm not. What am I?", a: "The word 'ton'." },
-    { q: "What gets wetter the more it dries?", a: "A towel." },
-    { q: "I have branches but no fruit, trunk or leaves. What am I?", a: "A bank." },
-    { q: "What can you hold in your left hand but never in your right?", a: "Your right elbow." }
+    { q: "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?",
+      a: "An echo.", accept: ["echo"], hint: "You meet it in canyons and empty halls." },
+    { q: "The more of me you take, the more you leave behind. What am I?",
+      a: "Footsteps.", accept: ["footstep", "footprint", "step"], hint: "Think about walking across wet sand." },
+    { q: "I have cities but no houses, mountains but no trees, and water but no fish. What am I?",
+      a: "A map.", accept: ["map", "atlas", "globe"], hint: "You can fold it and put it in a pocket." },
+    { q: "What can travel around the world while staying in a corner?",
+      a: "A postage stamp.", accept: ["stamp", "postage"], hint: "It goes in the post." },
+    { q: "I'm light as a feather, yet the strongest person can't hold me for more than five minutes. What am I?",
+      a: "Your breath.", accept: ["breath", "breathe", "air"], hint: "You are doing it right now, without thinking." },
+    { q: "What has keys but opens no locks, space but no room, and lets you enter but not go in?",
+      a: "A keyboard.", accept: ["keyboard", "piano"], hint: "You are probably touching one." },
+    { q: "Forward I'm heavy, backward I'm not. What am I?",
+      a: "The word 'ton'.", accept: ["ton", "not"], hint: "It's a word rather than an object. Read the second half of the riddle literally." },
+    { q: "What gets wetter the more it dries?",
+      a: "A towel.", accept: ["towel", "sponge"], hint: "You reach for it after a shower." },
+    { q: "I have branches but no fruit, trunk or leaves. What am I?",
+      a: "A bank.", accept: ["bank"], hint: "It has a vault. So does a river, in a manner of speaking." },
+    { q: "What can you hold in your left hand but never in your right?",
+      a: "Your right elbow.", accept: ["elbow", "right elbow", "right hand"], hint: "Try it and you'll work it out physically." },
+    { q: "What has a head and a tail, but no body?",
+      a: "A coin.", accept: ["coin", "penny", "cent", "money"], hint: "You might flip it to decide something." },
+    { q: "What can fill a room but takes up no space?",
+      a: "Light.", accept: ["light", "sound", "air"], hint: "Flip a switch." },
+    { q: "The one who makes it sells it. The one who buys it never uses it. The one who uses it never knows. What is it?",
+      a: "A coffin.", accept: ["coffin", "casket", "grave"], hint: "It's the last thing anyone owns." },
+    { q: "What goes up but never comes down?",
+      a: "Your age.", accept: ["age", "your age", "time"], hint: "It happens to you every year." },
+    { q: "I have hands but cannot clap. What am I?",
+      a: "A clock.", accept: ["clock", "watch"], hint: "It also has a face." }
 ];
+
+/* Is a free-text guess the answer to the riddle in play? */
+function riddleMatches(guess, riddle) {
+    let g = normalize(guess)
+        .replace(/^(is it|it is|it's|the answer is|maybe|i think|probably|could be|perhaps)\s+/, "")
+        .replace(/^(a|an|the|your|my)\s+/, "")
+        .replace(/[.?!,]/g, "")
+        .trim();
+    if (!g) return false;
+    for (const token of riddle.accept) {
+        if (g === token) return true;
+        if (new RegExp("\\b" + token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(g)) return true;
+        if (similarity(g, token) > .84) return true;
+    }
+    return false;
+}
 
 /* Fixed persona facts. Consistency across a long conversation is what makes
    a character read as one mind rather than a random generator. */
@@ -1956,14 +2382,22 @@ skill("math", ctx => {
     }
 
     const value = got.value;
-    const pretty = prettyExpr(got.expr);
     const result = fmtNum(value);
-    const complex = (got.expr.match(/[+\-*/^]/g) || []).length >= 3;
+    const asked = /\b(show|explain)\b.*\b(work|working|steps?|how)\b|\bstep by step\b|\bhow (?:did|do) you get\b/.test(ctx.ex);
+
+    /* More than one operation means there is genuine working to show. */
+    let steps = [];
+    if (got.ast && (got.ops >= 2 || asked)) {
+        steps = mathSteps(got.ast);
+    }
 
     let text;
-    if (complex) {
-        text = `${pretty} = **${result}**`;
+    if (steps.length >= 2) {
+        const body = steps[0] + "\n" + steps.slice(1, -1).map(l => "= " + l).join("\n");
+        text = (steps.length > 2 ? body + "\n" : steps[0] + "\n") + "= **" + result + "**";
+        ctx.mem.lastCalc = { steps, result };
     } else {
+        const pretty = prettyExpr(got.expr);
         text = fresh("math", [
             `${pretty} = **${result}**`,
             `That's **${result}**.`,
@@ -1971,6 +2405,7 @@ skill("math", ctx => {
             `It comes to **${result}**.`
         ]);
         if (!text.includes(pretty) && chance(.4)) text += `\n\n(${pretty})`;
+        ctx.mem.lastCalc = { steps: [pretty, result], result };
     }
     if (!Number.isInteger(value) && Math.abs(value) < 1e12 && chance(.5)) {
         text += `\n\nRounded, that's about ${fmtNum(Number(value.toFixed(2)))}.`;
@@ -2423,24 +2858,56 @@ skill("random", ctx => {
 
 /* -------------------------------------------------------------- lookups */
 skill("capital", ctx => {
-    const m = ctx.ex.match(/capital(?: city)? of (?:the )?([a-zà-ÿ' -]{2,40}?)\s*[?.!]?$/);
+    const t = ctx.ex;
+    const NAME = "[a-zà-ÿ'.\u0219\u021b -]";
+
+    /* --- capital -> country (checked first: "the capital of what" would
+           otherwise be read as a country called "what") --- */
+    const reverse = [
+        new RegExp("what country (?:has|is) (?:the capital )?(" + NAME + "{3,30}?)(?: as its capital)?\\s*[?.!]?$"),
+        new RegExp("which country is (" + NAME + "{3,30}?) the capital of"),
+        new RegExp("(" + NAME + "{3,30}?) is the capital of (?:what|which|where)"),
+        new RegExp("what (?:country|nation) is (" + NAME + "{3,30}?) the capital of"),
+        new RegExp("(?:what|which) (?:country|nation)(?:'s)? capital is (" + NAME + "{3,30}?)\\s*[?.!]?$"),
+        new RegExp("^(?:what|where) is (" + NAME + "{3,30}?) the capital of")
+    ];
+    for (const re of reverse) {
+        const m = t.match(re);
+        if (!m) continue;
+        const city = normalize(stripEnds(m[1]));
+        for (const table of [CAPITALS, SUB_CAPITALS]) {
+            for (const k in table) {
+                if (normalize(table[k]) === city) {
+                    return { score: 93, exact: true, topic: "geography",
+                             text: `${table[k]} is the capital of **${countryName(k)}**.` };
+                }
+            }
+        }
+        return { score: 68, topic: "geography",
+                 text: `I don't have a country whose capital is "${stripEnds(m[1])}".` };
+    }
+
+    /* --- country -> capital --- */
+    let m = t.match(new RegExp("capital(?:\\s+city)? of (?:the )?(" + NAME + "{2,45}?)\\s*[?.!]?$"));
+    if (!m) m = t.match(new RegExp("what(?:'s| is)? (?:the )?(" + NAME + "{2,45}?)(?:'s|s') capital\\s*[?.!]?$"));
     if (!m) return null;
-    const country = stripEnds(m[1]);
-    if (CAPITALS[country]) {
+
+    const raw = stripEnds(m[1]);
+    if (/^(what|which|where|who|it|that|this|them|they)$/i.test(raw)) return null;
+
+    const key = resolveCountry(raw);
+    if (key && SUB_CAPITALS[key]) {
         return { score: 93, exact: true, topic: "geography",
-                 text: `The capital of ${cap(country)} is **${CAPITALS[country]}**.` };
+                 text: `The capital of ${countryName(key)} is **${SUB_CAPITALS[key]}**.` };
     }
-    let best = null;
-    for (const k in CAPITALS) {
-        const s = similarity(country, k);
-        if (s > .8 && (!best || s > best.s)) best = { k, s };
-    }
-    if (best) {
-        return { score: 90, exact: true, topic: "geography",
-                 text: `Assuming you mean ${cap(best.k)} — the capital is **${CAPITALS[best.k]}**.` };
+    if (key && CAPITALS[key]) {
+        const note = CAPITAL_NOTES[key];
+        return { score: 93, exact: true, topic: "geography",
+                 text: `The capital of ${countryName(key)} is **${CAPITALS[key]}**.` +
+                       (note ? `\n\n${note}` : "") };
     }
     return { score: 70, topic: "geography",
-             text: `I don't have ${cap(country)} in my reference tables, so I'd rather not guess at it. I can only answer geography from what I actually hold locally.` };
+             text: `I don't recognise "${raw}" as a country. I hold every UN member state, so this may be a spelling I'm missing, or a territory rather than a sovereign state.` };
 });
 
 skill("dictionary", ctx => {
@@ -2632,6 +3099,18 @@ skill("meta", ctx => {
         return { score: 92, exact: true, topic: "meta",
                  text: `${userTurns.length} from you, ${ctx.history.length - userTurns.length} from me.` };
     }
+    if (/\b(show (?:me )?(?:your|the) work(?:ing)?|how did you (?:get|work)|step by step|show the steps)\b/.test(t)) {
+        const lc = ctx.mem.lastCalc;
+        if (lc && lc.steps.length >= 2) {
+            const body = lc.steps[0] + "\n" +
+                         lc.steps.slice(1, -1).map(l => "= " + l).join("\n");
+            return { score: 93, exact: true, topic: "maths",
+                     text: (lc.steps.length > 2 ? body + "\n" : lc.steps[0] + "\n") +
+                           "= **" + lc.result + "**" };
+        }
+        return { score: 85, topic: "maths",
+                 text: `I haven't worked anything out yet in this conversation. Give me a calculation and I'll show each step.` };
+    }
     if (/\b(say that again|repeat that|what did you say|come again)\b/.test(t)) {
         return { score: 92, topic: "meta",
                  text: ctx.mem.lastAnswer
@@ -2718,7 +3197,8 @@ skill("persona", ctx => {
     }
     if (/\b(what can you do|what are you (?:good at|capable of)|how can you help|your capabilities|help me|what do you do)\b/.test(t)) {
         return { score: 88, topic: "capabilities",
-                 text: `Concretely:\n\n- **Maths** — arithmetic, powers, roots, factorials, percentages, primes, factorisation, sequences\n- **Conversions** — units, temperature, number bases, Roman numerals\n- **Dates** — what day something falls on, how long until it, gaps between dates\n- **Reference** — a set of science, computing, history and economics explanations I hold locally\n- **Text** — reversing, counting, palindromes, anagrams, case changes\n- **Writing** — short verse, ideas, pros and cons, step-by-step breakdowns\n- **Conversation** — and I'll remember what you tell me for as long as this chat lasts\n\nWhat I can't do: reach the internet, see live data, or know anything that happened outside what's stored here.` };
+                 text: `Concretely:\n\n- **Maths** — arithmetic, powers, roots, factorials, percentages, primes, factorisation, sequences\n- **Conversions** — units, temperature, number bases, Roman numerals\n- **Dates** — what day something falls on, how long until it, gaps between dates\n- **Reference** — a set of science, computing, history and economics explanations I hold locally\n- **Text** — reversing, counting, palindromes, anagrams, case changes\n- **Writing** — short verse, ideas, pros and cons, step-by-step breakdowns
+- **Pictures** — ask me to draw something and I'll compose it from emoji on a canvas (a toy, not a real image model)\n- **Conversation** — and I'll remember what you tell me for as long as this chat lasts\n\nWhat I can't do: reach the internet, see live data, or know anything that happened outside what's stored here.` };
     }
     return null;
 });
@@ -2764,16 +3244,11 @@ skill("creative", ctx => {
     if (/\b(fun fact|interesting fact|tell me (?:a|something) (?:fact|interesting)|random fact|did you know)\b/.test(t)) {
         return { score: 90, topic: "facts", text: fresh("fact", FACTS) };
     }
-    if (/\b(riddle|puzzle me|brain teaser)\b/.test(t)) {
-        const r = fresh("riddle", RIDDLES);
+    if (/\b(riddle|puzzle me|brain teaser)\b/.test(t) && !/answer|solution/.test(t)) {
+        const r = Object.assign({}, fresh("riddle", RIDDLES), { tries: 0 });
         ctx.mem.riddle = r;
         return { score: 90, topic: "riddles",
-                 text: `${r.q}\n\nSay "give up" when you want the answer.` };
-    }
-    if (ctx.mem.riddle && /\b(give up|i give up|tell me the answer|what is it|answer|i don't know|no idea)\b/.test(t)) {
-        const r = ctx.mem.riddle;
-        ctx.mem.riddle = null;
-        return { score: 91, topic: "riddles", text: `**${r.a}**` };
+                 text: `${r.q}\n\nTake a guess — or ask for a hint.` };
     }
 
     m = t.match(/\b(haiku|poem|limerick|verse|rhyme)\b(?:\s+about\s+(.+?))?\s*[?.!]?$/);
@@ -2843,7 +3318,7 @@ skill("creative", ctx => {
                  text: `Worth splitting the near from the far. In the near term the real disruptions are unglamorous and already happening: which tasks get automated, who captures the value, and what happens to people whose skills stop being scarce. Further out the argument is about whether systems much more capable than their designers can be reliably steered, and that's a serious open question rather than a settled one either way.\n\nFor whatever it's worth, I'm not an example of anything on that spectrum. I'm pattern-matching in a browser tab.` };
     }
 
-    m = t.match(/\b(?:give me|list|brainstorm|suggest|i need)\s+(?:some\s+|a few\s+|(\d{1,2})\s+)?ideas?\s*(?:for|about|on)?\s*(.*)$/);
+    m = t.match(/\b(?:give me|list|brainstorm|suggest|i need|generate|create|think of|come up with|any)\s+(?:some\s+|a few\s+|(\d{1,2})\s+)?ideas?\s*(?:for|about|on)?\s*(.*)$/);
     if (m) {
         const n = clamp(parseInt(m[1] || "5", 10), 3, 8);
         const subject = stripEnds(m[2]) || ctx.mem.topic || "the problem";
@@ -2888,6 +3363,139 @@ skill("creative", ctx => {
                  text: `For ${task}, the structure that usually works:\n\n1. **Define done.** Write the one sentence that says what finished looks like. Most stalled attempts skip this and drift.\n2. **Find the binding constraint.** Time, money, skill, or someone else's approval — one of them is the real limit, and the others are noise.\n3. **Do the smallest real version.** Not a plan for it. The actual smallest thing that works end to end.\n4. **Check it against step 1**, then widen.\n\nIf you tell me the specifics — what you've tried, where it's stuck — I can be a lot less generic than that.` };
     }
     return null;
+});
+
+/* --------------------------------------------------------- riddle replies */
+const RIDDLE_COMMANDS = /^(tell|give|show|explain|define|draw|make|write|convert|compute|calculate|summari[sz]e|what is the|who is|how many|how do|capital of)\b/;
+
+skill("riddle-answer", ctx => {
+    const r = ctx.mem.riddle;
+    if (!r) return null;
+    const t = ctx.ex.replace(/[?.!]+$/, "").trim();
+
+    /* give up */
+    if (/^(give up|i give up|tell me|tell me the answer|what is it|what's the answer|the answer|reveal|no idea|i don't know|i do not know|dunno|pass|skip)$/.test(t)) {
+        ctx.mem.riddle = null;
+        return { score: 94, exact: true, topic: "riddles",
+                 text: `**${r.a}**\n\n${fresh("giveup", [
+                    "Want another one?",
+                    "That one catches most people. Another?",
+                    "Say the word if you want a harder one."
+                 ])}` };
+    }
+
+    /* hint */
+    if (/^(hint|a hint|give me a hint|clue|any clues?|help)$/.test(t)) {
+        return { score: 94, topic: "riddles",
+                 text: `${r.hint}\n\nStill guessing — what do you reckon?` };
+    }
+
+    /* a correct answer, however it was phrased */
+    if (riddleMatches(ctx.raw, r)) {
+        ctx.mem.riddle = null;
+        ctx.mem.riddlesSolved = (ctx.mem.riddlesSolved || 0) + 1;
+        const streak = ctx.mem.riddlesSolved;
+        return { score: 96, exact: true, topic: "riddles",
+                 text: `Correct — **${r.a.replace(/\.$/, "")}**. ${fresh("gotit", [
+                    "Nicely done.",
+                    "That was quick.",
+                    "Got it in one" + (r.tries ? "" : "") + ".",
+                    "Well spotted."
+                 ])}${streak >= 3 ? ` That's ${streak} in a row now.` : ""}\n\nWant another?` };
+    }
+
+    /* looks like a request for something else, not a guess — stand aside */
+    if (ctx.wordCount > 6 || RIDDLE_COMMANDS.test(t)) return null;
+
+    r.tries = (r.tries || 0) + 1;
+    if (r.tries === 1) {
+        return { score: 89, topic: "riddles",
+                 text: fresh("wrong1", [
+                    `Not that one. Have another go — or ask for a hint.`,
+                    `Not quite. Want a hint?`
+                 ]) };
+    }
+    if (r.tries === 2) {
+        return { score: 89, topic: "riddles",
+                 text: `Still not it. Here's a hint: ${r.hint}` };
+    }
+    if (r.tries === 3) {
+        return { score: 89, topic: "riddles",
+                 text: `Not that one either. Say "give up" whenever you want the answer.` };
+    }
+    ctx.mem.riddle = null;
+    return { score: 89, topic: "riddles",
+             text: `Not that either — I'll put you out of your misery. The answer is **${r.a.replace(/\.$/, "")}**.\n\nAnother?` };
+});
+
+/* ---------------------------------------------------------- emoji "art" */
+const EMOJI_WORDS = {
+    cat:"🐱", kitten:"🐱", dog:"🐶", puppy:"🐶", fox:"🦊",
+    bear:"🐻", panda:"🐼", lion:"🦁", tiger:"🐯", horse:"🐎",
+    cow:"🐄", pig:"🐷", sheep:"🐑", rabbit:"🐰", mouse:"🐁",
+    frog:"🐸", monkey:"🐒", penguin:"🐧", owl:"🦉", bird:"🐦",
+    fish:"🐟", shark:"🦈", whale:"🐳", dolphin:"🐬", octopus:"🐙",
+    crab:"🦀", butterfly:"🦋", bee:"🐝", spider:"🕷", snake:"🐍",
+    turtle:"🐢", dragon:"🐉", unicorn:"🦄", dinosaur:"🦕",
+    tree:"🌳", forest:"🌲", flower:"🌸", rose:"🌹", cactus:"🌵",
+    mountain:"⛰️", volcano:"🌋", island:"🏝️", beach:"🏖️",
+    ocean:"🌊", sea:"🌊", wave:"🌊", river:"🌊", desert:"🏜️",
+    sun:"☀️", sunset:"🌅", moon:"🌙", star:"⭐", stars:"✨",
+    cloud:"☁️", rain:"🌧️", storm:"⛈️", snow:"❄️", rainbow:"🌈",
+    fire:"🔥", lightning:"⚡", space:"🌌", galaxy:"🌌", planet:"🪐",
+    earth:"🌍", rocket:"🚀", astronaut:"👩‍🚀", alien:"👽",
+    robot:"🤖", ghost:"👻", castle:"🏰", house:"🏠", city:"🏙️",
+    bridge:"🌉", car:"🚗", train:"🚂", plane:"✈️", boat:"⛵",
+    ship:"🚢", bike:"🚲", pizza:"🍕", burger:"🍔", coffee:"☕",
+    tea:"🍵", cake:"🎂", icecream:"🍦", apple:"🍎", banana:"🍌",
+    ramen:"🍜", sushi:"🍣", bread:"🍞", cheese:"🧀",
+    book:"📖", music:"🎵", guitar:"🎸", piano:"🎹", camera:"📷",
+    computer:"💻", phone:"📱", clock:"⏰", key:"🔑", crown:"👑",
+    heart:"❤️", skull:"💀", eye:"👁️", brain:"🧠", money:"💰",
+    gift:"🎁", balloon:"🎈", umbrella:"☂️", anchor:"⚓", compass:"🧭",
+    map:"🗺️", sword:"⚔️", shield:"🛡️", magic:"🧙",
+    wizard:"🧙", witch:"🧙‍♀️", pumpkin:"🎃", snowman:"⛄",
+    football:"⚽", chess:"♟️", trophy:"🏆", party:"🎉", night:"🌃",
+    winter:"❄️", summer:"☀️", autumn:"🍂", spring:"🌸", leaf:"🍂"
+};
+
+function emojiFor(prompt) {
+    const found = [];
+    const toks = words(normalize(prompt));
+    for (const w of toks) {
+        const hit = EMOJI_WORDS[w] || EMOJI_WORDS[w.replace(/s$/, "")] || EMOJI_WORDS[stem(w)];
+        if (hit && !found.includes(hit)) found.push(hit);
+    }
+    return found;
+}
+
+skill("image", ctx => {
+    const raw = ctx.raw;
+    if (/\b(idea|ideas|list|poem|haiku|limerick|story|joke|riddle|plan|summary)\b/i.test(raw)) return null;
+
+    let m = raw.match(/^\s*(?:can you|could you|please)?\s*(?:draw|sketch|paint)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:image|picture|photo|drawing|painting)?\s*(?:of\s+)?(.+)$/i);
+    if (!m) {
+        m = raw.match(/^\s*(?:can you|could you|please)?\s*(?:generate|create|make|render|imagine)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:image|picture|photo|drawing|painting|artwork|art)\s*(?:of|showing|with)?\s*(.+)$/i);
+    }
+    if (!m) return null;
+
+    const subject = stripEnds(m[1]).replace(/^(a|an|the)\s+/i, "");
+    if (!subject || subject.length > 90) return null;
+
+    const found = emojiFor(subject);
+    const seed = Math.floor(Math.random() * 100000);
+    const emoji = found.length ? found.slice(0, 4) : ["✨"];
+
+    const note = found.length
+        ? ""
+        : `\n\nI didn't have anything in my set matching "${subject}", so that's a placeholder rather than a real depiction.`;
+
+    return {
+        score: 91, exact: true, topic: subject,
+        image: { prompt: subject, emoji, seed },
+        text: `Here's my take on **${subject}** — 512×512, seed ${seed}.${note}\n\n` +
+              `*Rendered locally from emoji on a canvas. It's a toy, not a real image model — but the seed is real, so the same seed gives the same picture.*`
+    };
 });
 
 /* ------------------------------------------------------------- feelings */
@@ -3242,7 +3850,7 @@ function respond(raw, mem, history) {
         text = `Same answer as before, I'm afraid — ` + text.charAt(0).toLowerCase() + text.slice(1);
     }
     mem.lastAnswer = text;
-    return { text, meta: best };
+    return { text, image: best.image || null, meta: best };
 }
 
 /* =========================================================================
@@ -3480,6 +4088,10 @@ function messageEl(role, content, opts) {
     }
     el.dataset.raw = content;
     body.appendChild(el);
+    if (role === "assistant" && opts.image) {
+        try { body.appendChild(makeArtwork(opts.image)); }
+        catch (err) { console.warn("artwork failed:", err); }
+    }
 
     if (!opts.transient) {
         const actions = document.createElement("div");
@@ -3511,6 +4123,91 @@ function messageEl(role, content, opts) {
     wrap.appendChild(avatar);
     wrap.appendChild(body);
     return { wrap, content: el };
+}
+
+/* Deterministic PRNG so a seed always reproduces the same picture. */
+function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+const EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+function makeArtwork(payload) {
+    const fig = document.createElement("figure");
+    fig.className = "artwork";
+
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 512;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "Emoji artwork of " + payload.prompt);
+    fig.appendChild(canvas);
+
+    const cap = document.createElement("figcaption");
+    cap.textContent = payload.prompt + " · seed " + payload.seed;
+    fig.appendChild(cap);
+
+    const ctx = canvas.getContext("2d");
+    const rand = mulberry32(payload.seed);
+    const W = canvas.width, H = canvas.height;
+
+    /* background: two-tone wash derived from the seed */
+    const h1 = Math.floor(rand() * 360);
+    const h2 = (h1 + 30 + rand() * 90) % 360;
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, "hsl(" + h1 + ", 62%, 74%)");
+    grad.addColorStop(1, "hsl(" + h2 + ", 58%, 56%)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    /* scattered background motes */
+    const accents = payload.emoji;
+    const count = 12 + Math.floor(rand() * 8);
+    for (let i = 0; i < count; i++) {
+        const size = 24 + rand() * 46;
+        ctx.save();
+        ctx.globalAlpha = 0.2 + rand() * 0.4;
+        ctx.translate(rand() * W, rand() * H);
+        ctx.rotate((rand() - 0.5) * 0.9);
+        ctx.font = size + "px " + EMOJI_FONT;
+        ctx.fillText(accents[Math.floor(rand() * accents.length)], 0, 0);
+        ctx.restore();
+    }
+
+    /* subject, front and centre */
+    const mains = accents.slice(0, 3);
+    const spread = mains.length > 2 ? 122 : (mains.length > 1 ? 152 : 0);
+    mains.forEach(function (glyph, i) {
+        const x = W / 2 + (i - (mains.length - 1) / 2) * spread;
+        const y = H / 2 + (rand() - 0.5) * 30;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((rand() - 0.5) * 0.25);
+        ctx.font = (mains.length > 2 ? 130 : 176) + "px " + EMOJI_FONT;
+        ctx.shadowColor = "rgba(0,0,0,.25)";
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 6;
+        ctx.fillText(glyph, 0, 0);
+        ctx.restore();
+    });
+
+    /* soft vignette */
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.32, W / 2, H / 2, W * 0.72);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,.22)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    return fig;
 }
 
 function wireCodeCopy(root) {
@@ -3569,7 +4266,8 @@ function renderThread() {
     }
     conv.messages.forEach((m, idx) => {
         const built = messageEl(m.role, m.content, {
-            canRetry: m.role === "assistant" && idx === conv.messages.length - 1
+            canRetry: m.role === "assistant" && idx === conv.messages.length - 1,
+            image: m.image
         });
         wireCodeCopy(built.content);
         UI.thread.appendChild(built.wrap);
@@ -3684,9 +4382,11 @@ async function deliver(conv, userText) {
     UI.thread.appendChild(think.wrap);
     scrollDown(true);
 
-    let answer;
+    let answer, artwork = null;
     try {
-        answer = respond(userText, conv.mem, conv.messages).text;
+        const out = respond(userText, conv.mem, conv.messages);
+        answer = out.text;
+        artwork = out.image;
     } catch (err) {
         console.error("Engine error:", err);
         answer = "Something went wrong while I was working that out. Try phrasing it differently and I'll have another go.";
@@ -3707,7 +4407,13 @@ async function deliver(conv, userText) {
         built.content.dataset.raw = finalText;
     }
 
-    conv.messages.push({ role: "assistant", content: finalText });
+    if (artwork && !ui.abort) {
+        try { built.wrap.querySelector(".body").appendChild(makeArtwork(artwork)); }
+        catch (err) { console.warn("artwork failed:", err); }
+        scrollDown();
+    }
+
+    conv.messages.push({ role: "assistant", content: finalText, image: artwork || undefined });
     conv.updated = Date.now();
     saveStore();
     setBusy(false);

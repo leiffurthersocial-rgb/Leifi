@@ -17,7 +17,9 @@ Then open <http://localhost:8000>.
 
 - **Arithmetic** — a real recursive-descent parser (not `eval`): precedence,
   nesting, powers, factorials, roots, logs, trig, percentages, implicit
-  multiplication, constants, and number words ("twenty five plus seventeen")
+  multiplication, constants, and number words ("twenty five plus seventeen").
+  It builds a tree rather than folding as it goes, so it can replay the
+  evaluation one step at a time and show its working
 - **Number theory** — primality, prime factorisation, gcd/lcm, Fibonacci,
   Roman numerals, base conversion
 - **Sequences** — detects arithmetic, geometric, Fibonacci-style, quadratic and
@@ -25,11 +27,18 @@ Then open <http://localhost:8000>.
 - **Units and dates** — length, mass, volume, speed, data, area, temperature;
   days until a date, weekday of a date, gaps between dates
 - **Text** — letter and word counts, reversal, palindromes, anagrams, case
-- **Reference** — a local knowledge base covering science, computing, economics
-  and philosophy, with a second layer of detail behind "tell me more"
+- **Reference** — a local knowledge base of ~57 topics across science, maths,
+  computing, economics and philosophy, with a second layer of detail behind
+  "tell me more"
+- **Geography** — the capital of every UN member state, in both directions,
+  with notes where the honest answer is "it's split"
 - **Conversation** — remembers your name, job, location and preferences for the
   length of a chat; resolves follow-ups like "why?", "go on", "are you sure?";
   can summarise what you have talked about
+- **Riddles** — it marks your answer, gives hints when you ask, and keeps
+  track of the one in play
+- **Pictures** — ask it to draw something and it composes emoji onto a canvas
+  from a seeded layout. A toy, and it says so.
 
 It has no internet access, so it says so rather than inventing live data.
 
