@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="Leifi — a fast, private assistant that runs entirely in your browser.">
 <title>Leifi</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='15'%20fill='%2310a37f'/%3E%3Cpath%20d='M23%2018v26h24'%20fill='none'%20stroke='white'%20stroke-width='5'%20stroke-linecap='round'/%3E%3Ccircle%20cx='23'%20cy='18'%20r='6'%20fill='white'/%3E%3Ccircle%20cx='23'%20cy='44'%20r='6'%20fill='white'/%3E%3Ccircle%20cx='47'%20cy='44'%20r='6'%20fill='white'/%3E%3C/svg%3E">
 <style>
 /* =========================================================
    TOKENS
@@ -158,6 +159,8 @@ button { cursor: pointer; }
     gap: 10px;
     padding: 4px 6px;
 }
+.mark svg { width: 62%; height: 62%; color: #fff; }
+.avatar svg { width: 60%; height: 60%; }
 .mark {
     width: 30px; height: 30px;
     border-radius: 9px;
@@ -736,12 +739,28 @@ header.topbar {
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+        <!-- Three nodes joined into an L: a monogram that is also a graph. -->
+        <symbol id="glyph-leifi" viewBox="0 0 24 24">
+            <path d="M8.5 6.2v10.3h9" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round"/>
+            <circle cx="8.5"  cy="6.2"  r="2.3" fill="currentColor"/>
+            <circle cx="8.5"  cy="16.5" r="2.3" fill="currentColor"/>
+            <circle cx="17.5" cy="16.5" r="2.3" fill="currentColor"/>
+        </symbol>
+        <symbol id="glyph-user" viewBox="0 0 24 24">
+            <circle cx="12" cy="8.5" r="3.6" fill="currentColor"/>
+            <path d="M4.8 20a7.2 7.2 0 0114.4 0z" fill="currentColor"/>
+        </symbol>
+    </defs>
+</svg>
 <div class="app" id="app">
 
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-head">
             <div class="brand">
-                <div class="mark">Le</div>
+                <div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#glyph-leifi"/></svg></div>
                 <div>
                     <div class="brand-name">Leifi</div>
                     <div class="brand-sub">assistant</div>
@@ -3444,7 +3463,9 @@ function messageEl(role, content, opts) {
 
     const avatar = document.createElement("div");
     avatar.className = "avatar";
-    avatar.textContent = role === "assistant" ? "Le" : "Y";
+    avatar.innerHTML = role === "assistant"
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-leifi"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#glyph-user"/></svg>';
 
     const body = document.createElement("div");
     body.className = "body";
@@ -3520,7 +3541,7 @@ function renderWelcome() {
     const div = document.createElement("div");
     div.className = "welcome";
     div.innerHTML =
-        '<div class="mark">Le</div>' +
+        '<div class="mark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#glyph-leifi"/></svg></div>' +
         "<h1>How can I help?</h1>" +
         "<p>Ask a question, run some numbers, or just talk.</p>" +
         '<div class="chips">' +
